@@ -1,0 +1,37 @@
+{
+  "name": "claude-wrapped",
+  "version": "0.1.0",
+  "description": "Your year with Claude Code, wrapped. A silly, private, story-style recap of your Claude Code history, with a shareable image at the end.",
+  "type": "module",
+  "bin": {
+    "claude-wrapped": "bin/claude-wrapped.mjs"
+  },
+  "files": [
+    "bin",
+    "src",
+    "commands",
+    ".claude-plugin"
+  ],
+  "scripts": {
+    "wrapped": "node bin/claude-wrapped.mjs",
+    "demo": "node bin/claude-wrapped.mjs --demo --out demo/claude-wrapped-demo.html",
+    "privacy-scan": "node scripts/privacy-scan.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": [
+    "claude",
+    "claude-code",
+    "wrapped",
+    "year-in-review",
+    "stats"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/AllGutterNoBarlic/ClaudeWrapped.git"
+  },
+  "homepage": "https://github.com/AllGutterNoBarlic/ClaudeWrapped#readme",
+  "bugs": "https://github.com/AllGutterNoBarlic/ClaudeWrapped/issues"
+}

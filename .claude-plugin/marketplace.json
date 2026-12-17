@@ -1,0 +1,15 @@
+{
+  "name": "claude-wrapped",
+  "owner": {
+    "name": "ClaudeWrapped"
+  },
+  "plugins": [
+    {
+      "name": "claude-wrapped",
+      "source": "./",
+      "description": "Your year with Claude Code, wrapped: a silly, private, story-style recap with a shareable image at the end.",
+      "version": "0.1.0",
+      "license": "MIT"
+    }
+  ]
+}

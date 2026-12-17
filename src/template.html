@@ -1,0 +1,1584 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Claude Wrapped</title>
+<meta name="claude:search" content="A story-style year in review of someone's time with Claude Code, tapped through card by card like social media stories. Bold, colorful full-screen cards show prompts, hours, peak hour, projects, odd habits and a personality archetype. It ends with a shareable summary image. Also called a wrapped, year recap or coding stats recap.">
+<style>
+:root {
+  --ink: #141414; --paper: #F4EEE3; --clay: #D97757; --lime: #CCFF4D; --pink: #FF8AC2; --cobalt: #3046FF;
+  --sun: #FFCB3D; --mint: #2FD3A0; --night: #0B0F2E; --plum: #4A1D6B; --tomato: #FF5A36; --sky: #8FD3FF;
+  --display: "Arial Black", "Archivo Black", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --body: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --mono: ui-monospace, "Cascadia Mono", "SF Mono", Consolas, Menlo, monospace;
+  --hand: "Segoe Print", "Bradley Hand", "Chalkboard SE", "Comic Sans MS", cursive;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; }
+body { background: #0d0d0d; color: var(--paper); font-family: var(--body); display: grid; place-items: center; overflow: hidden; -webkit-font-smoothing: antialiased; }
+.stage { position: relative; width: min(440px, 100vw); height: min(900px, 100dvh); }
+@media (min-width: 520px) { .stage { height: min(880px, calc(100dvh - 64px)); } .frame { border-radius: 28px; } }
+.frame { position: absolute; inset: 0; overflow: hidden; overflow: clip; background: var(--ink); box-shadow: 0 30px 80px rgba(0,0,0,.5); container-type: size; }
+.progress { position: absolute; top: 12px; left: 14px; right: 14px; display: flex; gap: 4px; z-index: 5; pointer-events: none; }
+.progress i { flex: 1; height: 3px; border-radius: 3px; background: color-mix(in srgb, var(--fg, #fff) 25%, transparent); overflow: hidden; }
+.progress i::after { content: ""; display: block; height: 100%; width: 0; background: var(--fg, #fff); transition: width .35s ease; }
+.progress i.done::after { width: 100%; }
+
+/* ---------- cards ---------- */
+.card { position: absolute; inset: 0; padding: 44px 28px 28px; display: flex; flex-direction: column; gap: 14px; background: var(--bg); color: var(--fg);
+  opacity: 0; visibility: hidden; transform: scale(.97); transition: opacity .35s ease, transform .35s ease, visibility 0s .35s; overflow: hidden; }
+.card.has-more { padding-bottom: 80px; }
+.card.active { opacity: 1; visibility: visible; transform: none; transition: opacity .35s ease, transform .35s ease; }
+.card > * { position: relative; z-index: 1; }
+/* the card body sits above the tap zones but lets taps through, except on .tap controls */
+.card > .body { z-index: 6; pointer-events: none; }
+.tap, .tap * { pointer-events: auto; }
+.body { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: center; gap: 14px; padding-bottom: 3%; }
+.card.top .body { justify-content: flex-start; padding-top: 5cqh; }
+.card.active .body > *, .card.active > .fine { animation: rise .6s cubic-bezier(.2,.8,.2,1) both; }
+.card.active .body > *:nth-child(2) { animation-delay: .07s } .card.active .body > *:nth-child(3) { animation-delay: .14s }
+.card.active .body > *:nth-child(4) { animation-delay: .21s } .card.active .body > *:nth-child(5) { animation-delay: .28s }
+.card.active .body > *:nth-child(6) { animation-delay: .35s } .card.active .body > *:nth-child(n+7) { animation-delay: .42s }
+.card.active > .fine { animation-delay: .5s; }
+@keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes stamp { from { opacity: 0; scale: 1.7; } to { opacity: 1; scale: 1; } }
+
+/* ---------- type ---------- */
+.kicker { font-family: var(--mono); font-size: 12px; opacity: .75; letter-spacing: .02em; }
+.display { font-family: var(--display); font-weight: 900; font-size: clamp(28px, 9.5cqw, 42px); line-height: 1.02; letter-spacing: -.02em; }
+.display.xl { font-size: clamp(34px, 12.5cqw, 56px); } .display.xxl { font-size: clamp(40px, 15cqw, 66px); line-height: .95; }
+.display em { font-style: normal; color: var(--ac); }
+.ac { color: var(--ac); }
+.mega { font-family: var(--display); font-weight: 900; font-size: clamp(56px, min(27cqw, 15cqh), 124px); line-height: .88; letter-spacing: -.045em; color: var(--ac); white-space: nowrap; }
+.mega.mid { font-size: clamp(48px, min(21cqw, 11cqh), 96px); }
+.pre { font-size: 19px; font-weight: 700; }
+.post { font-size: 21px; line-height: 1.25; font-weight: 700; }
+.lede { font-size: 20px; line-height: 1.3; font-weight: 600; }
+.key { font-family: var(--mono); font-size: 12px; opacity: .75; }
+.fine { font-size: 12.5px; line-height: 1.4; opacity: .75; }
+.note { font-size: 13.5px; line-height: 1.45; opacity: .8; }
+b { font-weight: 800; }
+code { font-family: var(--mono); font-size: .9em; background: color-mix(in srgb, var(--fg) 12%, transparent); padding: 1px 5px; border-radius: 5px; }
+.hint { font-family: var(--mono); font-size: 13px; animation: nudge 1.6s ease-in-out infinite !important; }
+@keyframes nudge { 50% { transform: translateX(6px); } }
+.stamp { display: inline-block; align-self: flex-start; font: 900 17px/1 var(--display); text-transform: uppercase; letter-spacing: .05em; border: 3px solid currentColor; border-radius: 8px; padding: 7px 11px; rotate: -6deg; }
+.card.active .stamp { animation: stamp .4s cubic-bezier(.3,1.5,.5,1) .35s both; }
+
+/* ---------- shared components (cards and the details panel) ---------- */
+.equals { list-style: none; display: grid; gap: 9px; font-size: 16.5px; line-height: 1.35; font-weight: 600; }
+.equals li { display: grid; grid-template-columns: 22px 1fr; }
+.equals li > span:first-child { font-family: var(--display); color: var(--ac); }
+.facts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.facts div { border: 2px solid currentColor; border-radius: 16px; padding: 10px 12px; }
+.facts span { display: block; font-family: var(--mono); font-size: 11px; opacity: .75; }
+.facts b { display: block; font-family: var(--display); font-size: 22px; letter-spacing: -.02em; margin: 2px 0; overflow-wrap: anywhere; }
+.facts small { font-size: 12px; opacity: .8; }
+.bars { display: grid; gap: 8px; }
+.bar { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; font-size: 14px; font-weight: 700; }
+.bar small { font-weight: 500; opacity: .7; font-size: 12px; }
+.bar .track { grid-column: 1 / -1; height: 14px; border-radius: 8px; background: color-mix(in srgb, var(--fg) 12%, transparent); overflow: hidden; }
+.bar .track i { display: block; height: 100%; width: 0; background: var(--ac); border-radius: 8px; transition: width 1s cubic-bezier(.2,.8,.2,1) .25s; }
+.card.active .bar .track i, .sheet .bar .track i { width: var(--w); }
+.bars.small .bar .track { height: 9px; }
+.bars.big { gap: 14px; }
+.bars.big .bar { font-size: 18px; }
+.bars.big .bar small { font-size: 13px; }
+.bars.big .bar .track { height: 30px; border-radius: 10px; }
+.bars.big .bar .track i { border-radius: 10px; }
+.sticker { display: inline-block; border: 2.5px solid var(--ink); background: var(--paper); color: var(--ink); border-radius: 14px; padding: 8px 12px; font-weight: 800; box-shadow: 4px 4px 0 var(--ink); }
+.toplist { list-style: none; counter-reset: n; display: grid; gap: 8px; }
+.toplist li { counter-increment: n; display: grid; grid-template-columns: 28px 1fr; align-items: baseline; font-size: 15px; }
+.toplist li::before { content: counter(n); font-family: var(--display); font-size: 18px; }
+.toplist li span { display: block; font-size: 12.5px; opacity: .75; grid-column: 2; }
+.timeline { display: grid; gap: 6px; font-size: 13px; }
+.timeline div { display: grid; grid-template-columns: 34px 1fr; gap: 8px; align-items: start; }
+.timeline .m { font-family: var(--mono); font-size: 11.5px; opacity: .75; padding-top: 1px; }
+.timeline .names { font-weight: 600; }
+.grid8 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.grid8 div { background: var(--paper); color: var(--ink); border: 2px solid var(--ink); border-radius: 14px; padding: 8px 10px; box-shadow: 3px 3px 0 var(--ink); }
+.grid8 div:nth-child(odd) { transform: rotate(-1.2deg); } .grid8 div:nth-child(even) { transform: rotate(1deg); }
+.grid8 b { display: block; font-family: var(--display); font-size: 21px; letter-spacing: -.02em; line-height: 1.05; overflow-wrap: anywhere; }
+.grid8 span { display: block; font-size: 12px; font-weight: 700; }
+.grid8 small { display: block; font-size: 11px; opacity: .7; margin-top: 1px; }
+.quote { background: color-mix(in srgb, var(--fg) 9%, transparent); border-left: 5px solid var(--ac); border-radius: 0 14px 14px 0; padding: 10px 14px; font-weight: 700; font-size: 16px; line-height: 1.3; }
+.quote span { display: block; font-family: var(--mono); font-size: 11px; opacity: .7; font-weight: 400; margin-bottom: 3px; }
+.quote small { display: block; font-size: 12.5px; opacity: .75; font-weight: 500; margin-top: 4px; }
+.ledger { list-style: none; display: grid; }
+.ledger li { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 10px; padding: 7px 0; border-bottom: 2px dashed color-mix(in srgb, var(--fg) 30%, transparent); }
+.ledger li > span { font-size: 15px; font-weight: 800; }
+.ledger li small { display: block; font-size: 12px; font-weight: 500; opacity: .75; }
+.ledger li b { font-family: var(--display); font-size: 24px; letter-spacing: -.02em; color: var(--ac); }
+.units { list-style: none; display: grid; gap: 12px; }
+.units li { display: grid; grid-template-columns: 38px 1fr; gap: 8px; font-size: 15.5px; line-height: 1.35; font-weight: 600; }
+.units li > span:first-child { font-size: 26px; line-height: 1.1; }
+.units b { color: var(--ac); }
+.chips2 { display: flex; flex-wrap: wrap; gap: 6px; }
+.chips2 span { border: 2px solid currentColor; border-radius: 999px; padding: 4px 10px; font-size: 13px; font-weight: 800; }
+.chips2 small { font-weight: 500; opacity: .7; }
+.records { list-style: none; display: grid; gap: 10px; }
+.records li { display: grid; grid-template-columns: 34px 1fr; gap: 8px; align-items: start; }
+.records li > span { font-size: 24px; line-height: 1.1; }
+.records b { display: block; font-family: var(--display); font-size: 20px; letter-spacing: -.02em; line-height: 1.1; overflow-wrap: anywhere; }
+.records div > span { font-size: 13px; opacity: .8; font-weight: 600; }
+.badges { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.badges .sticker { font-size: 13px; padding: 6px 10px; box-shadow: 3px 3px 0 var(--ink); }
+.badges .sticker:nth-child(odd) { transform: rotate(-2deg); } .badges .sticker:nth-child(even) { transform: rotate(1.5deg); }
+
+/* ---------- chat bubbles ---------- */
+.bubble { position: relative; max-width: 100%; padding: 11px 18px; border-radius: 26px; font-weight: 700; font-size: 17px; line-height: 1.3; }
+.bubble.me { align-self: flex-end; background: var(--ac); color: var(--ink); border-bottom-right-radius: 7px; }
+.bubble.them { align-self: flex-start; background: color-mix(in srgb, var(--fg) 15%, transparent); border-bottom-left-radius: 7px; max-width: 88%; }
+.bubble.me .mega { color: inherit; padding: 6px 2px 2px; }
+.bubble .who { display: block; font: 400 12px var(--mono); opacity: .7; margin-bottom: 3px; }
+.bubble.big { font: 900 clamp(20px, 6.6cqw, 27px)/1.12 var(--display); letter-spacing: -.01em; padding: 14px 18px 16px; max-width: 92%; }
+.bubble.big b { display: block; font: 900 clamp(40px, 14cqw, 62px)/1 var(--display); letter-spacing: -.03em; margin-top: 8px; }
+.bubble.hero { background: var(--paper); color: var(--ink); font: 900 clamp(21px, 7cqw, 29px)/1.12 var(--display); letter-spacing: -.01em; }
+.slips { position: relative; margin: 16px 14px 22px 4px; }
+.slips::before, .slips::after { content: ""; position: absolute; inset: 0; border-radius: 18px; background: var(--ac); }
+.slips::before { rotate: -6deg; translate: -6px 10px; } .slips::after { rotate: 4deg; translate: 8px -8px; background: color-mix(in srgb, var(--ac) 55%, var(--bg)); }
+.slip { position: relative; z-index: 1; background: var(--paper); color: var(--ink); border-radius: 18px; padding: 18px 20px; font: 900 clamp(24px, 8cqw, 36px)/1.08 var(--display); letter-spacing: -.02em; }
+
+/* ---------- card-specific visuals ---------- */
+.intro-year { position: absolute; left: -8%; right: -8%; bottom: 84px; padding: 16px 0 6px; background: var(--ac); color: var(--fg); text-align: center; font-family: var(--display); font-weight: 900; font-size: clamp(92px, 31cqw, 146px); line-height: .82; letter-spacing: -.04em; rotate: -4deg; z-index: 0 !important; animation: none !important; }
+#card-intro .body { padding-bottom: clamp(150px, 34cqw, 200px); }
+@container (max-height: 640px) { .intro-year { display: none; } #card-intro .body { padding-bottom: 3%; } }
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--ts), 1fr)); gap: 4px; }
+.tiles i { aspect-ratio: 1; background: var(--ac); border-radius: 3px; }
+.tiles i.part { background: linear-gradient(90deg, var(--ac) var(--p), color-mix(in srgb, var(--ac) 22%, transparent) var(--p)); }
+.hours-chart { --shade: color-mix(in srgb, var(--fg) 8%, transparent); display: grid; grid-template-columns: repeat(24, 1fr); align-items: end; gap: 3px; height: clamp(120px, 31cqh, 280px); margin-top: 50px; border-radius: 8px;
+  background: linear-gradient(90deg, var(--shade) 0 20.83%, transparent 20.83% 91.67%, var(--shade) 91.67%); }
+.hours-chart i { position: relative; display: block; height: 0; background: color-mix(in srgb, var(--fg) 40%, transparent); border-radius: 4px 4px 2px 2px; transition: height .9s cubic-bezier(.2,.8,.2,1); }
+.hours-chart i.night { background: color-mix(in srgb, var(--ac) 62%, transparent); }
+.hours-chart i.peak { background: var(--ac); }
+.card.active .hours-chart i { height: var(--h); }
+.pin { position: absolute; bottom: calc(100% + 10px); left: 50%; transform: translateX(-50%); background: var(--ac); color: var(--ink); font: 900 clamp(20px, 6.6cqw, 28px)/1 var(--display); padding: 8px 12px; border-radius: 12px; white-space: nowrap; }
+.pin::after { content: ""; position: absolute; top: 100%; left: 50%; margin-left: -7px; border: 7px solid transparent; border-top-color: var(--ac); }
+.pin.l { left: 0; transform: none; } .pin.l::after { left: 0; margin-left: 0; }
+.pin.r { left: auto; right: 0; transform: none; } .pin.r::after { left: auto; right: 0; margin-left: 0; }
+.axis { display: flex; justify-content: space-between; font-family: var(--mono); font-size: 11px; opacity: .7; }
+.swatch { display: inline-block; width: 14px; height: 14px; border-radius: 3px; background: var(--ac); margin-right: 8px; vertical-align: -1px; }
+.half { display: grid; gap: 4px; }
+.heat { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; grid-template-rows: repeat(7, auto); gap: 2.5px; }
+.heat i, .legend i { aspect-ratio: 1; border-radius: 3px; background: color-mix(in srgb, var(--fg) 9%, transparent); }
+.heat i.l1, .legend i.l1 { background: color-mix(in srgb, var(--ac) 38%, var(--bg)); } .heat i.l2, .legend i.l2 { background: color-mix(in srgb, var(--ac) 62%, var(--bg)); }
+.heat i.l3, .legend i.l3 { background: color-mix(in srgb, var(--ac) 86%, var(--bg)); } .heat i.l4, .legend i.l4 { background: var(--ink); }
+.heat i.trace, .legend i.trace { background: transparent; box-shadow: inset 0 0 0 1.5px var(--ac); }
+.heat i.out { visibility: hidden; }
+.heat i.best { outline: 3px solid var(--tomato); outline-offset: 1px; position: relative; z-index: 1; }
+.months { display: grid; grid-template-columns: repeat(6, 1fr); font-family: var(--mono); font-size: 10.5px; opacity: .7; }
+.legend { display: flex; align-items: center; gap: 4px; font-family: var(--mono); font-size: 10.5px; opacity: .85; flex-wrap: wrap; }
+.legend i { width: 11px; height: 11px; display: inline-block; }
+.legend .gap { width: 10px; }
+.ring { display: inline-block; width: 14px; height: 14px; border-radius: 3px; outline: 3px solid var(--tomato); outline-offset: -1px; margin-right: 8px; vertical-align: -1px; }
+.alarm { position: relative; align-self: stretch; background: var(--tomato); border-radius: 6cqw; padding: 4cqw; margin: 9cqw 2cqw 4cqw; rotate: -4deg; text-align: center; box-shadow: 0 2cqw 0 color-mix(in srgb, var(--tomato) 45%, #000); }
+.alarm::before, .alarm::after { content: ""; position: absolute; bottom: 100%; height: 3cqw; background: var(--tomato); border-radius: 5px 5px 0 0; }
+.alarm::before { width: 12cqw; right: 8cqw; } .alarm::after { width: 6cqw; right: 23cqw; }
+.alarm b { display: block; background: var(--ink); border-radius: 3cqw; padding: 6cqw 8px; font: 700 clamp(46px, 17cqw, 80px)/1 var(--mono); letter-spacing: -.05em; color: var(--sun); white-space: nowrap; }
+.alarm .tab { position: absolute; top: -4cqw; left: 6cqw; z-index: 1; background: var(--paper); color: var(--ink); font: 800 14px var(--body); padding: 6px 12px; rotate: 7deg; }
+.marks { display: grid; grid-template-columns: repeat(20, 1fr); gap: 1.4cqw 1.05cqw; margin: 1.5cqh 1.5cqw 0; }
+.marks i { height: min(5cqh, 9cqw); background: var(--fg); transform: skew(-14deg); }
+.marks i.on { background: var(--ac); }
+.split-key { display: flex; justify-content: space-between; gap: 10px; font-size: 16px; font-weight: 700; }
+.split-key span:last-child { opacity: .75; }
+/* the bill: a paper receipt with a torn zigzag bottom, and a stamp slapped on its corner */
+.receipt { position: relative; align-self: stretch; margin: 1.5cqh 2cqw 1cqh; rotate: 1.5deg; }
+.receipt > div { background: var(--paper); color: var(--ink); padding: 4.5cqw 6cqw 7cqw; font: 600 clamp(12.5px, 3.9cqw, 16px)/1.6 var(--mono);
+  --zz: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / 4.4cqw 100%; -webkit-mask: var(--zz); mask: var(--zz); }
+.receipt .rh { font-weight: 800; letter-spacing: .08em; padding-bottom: 1cqh; margin-bottom: 1cqh; border-bottom: 2px dashed; }
+.receipt .rr { display: flex; gap: 6px; white-space: nowrap; } .receipt .rr i { flex: 1; border-bottom: 2px dotted; margin-bottom: .45em; opacity: .4; }
+.receipt .rt { border-top: 2px dashed; margin-top: 1cqh; padding-top: .8cqh; font-weight: 800; letter-spacing: .08em; }
+.receipt .rt b { display: block; text-align: right; font: 900 clamp(38px, 13cqw, 58px)/1 var(--display); letter-spacing: -.035em; white-space: nowrap; margin-top: -.15em; }
+.receipt .stamp { position: absolute; top: -2.2cqh; right: -2cqw; z-index: 1; rotate: 9deg; background: var(--tomato); color: var(--ink); font-size: clamp(17px, 5.6cqw, 24px); box-shadow: 3px 3px 0 var(--ink); }
+/* the files: a pile of 3.5" floppy disks, each with a metal shutter and a paper label */
+.floppies { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--fs), 1fr)); gap: calc(var(--fs) * .22); margin-top: 4px; }
+.floppies i { position: relative; aspect-ratio: 1; background: var(--c); border-radius: 3px; clip-path: polygon(0 0, 86% 0, 100% 14%, 100% 100%, 0 100%); }
+.floppies i::before { content: ""; position: absolute; left: 24%; right: 22%; top: 0; height: 34%; background: var(--paper); opacity: .55; }
+.floppies i::after { content: ""; position: absolute; left: 13%; right: 13%; bottom: 0; height: 42%; background: var(--paper); border-radius: 2px 2px 0 0; }
+.floppies.cd i { border-radius: 50%; clip-path: none; background: radial-gradient(circle, var(--bg) 0 13%, var(--paper) 14% 22%, var(--c) 23%); }
+.floppies.cd i::before, .floppies.cd i::after { display: none; }
+@container (max-height: 640px) { .floppies { grid-template-columns: repeat(auto-fill, minmax(calc(var(--fs) * .7), 1fr)); gap: 4px; } }
+/* size awards: a heavy ink plaque for the biggest project, a little paper card for the smallest */
+.award { position: relative; border-radius: 18px; padding: 16px 18px 14px; }
+.award.big { background: var(--ink); color: var(--sun); box-shadow: 6px 6px 0 color-mix(in srgb, var(--ink) 35%, transparent); rotate: -1.5deg; }
+.award.smol { align-self: flex-end; width: 80%; background: var(--paper); color: var(--ink); border: 2.5px solid var(--ink); padding: 12px 14px 10px; rotate: 2deg; }
+.award .stamp { position: absolute; top: -17px; right: 14px; z-index: 1; rotate: 5deg; font-size: 13px; padding: 5px 9px; }
+.award .who { margin-top: 8px; }
+.award.big .stamp { background: var(--sun); color: var(--ink); border-color: var(--ink); }
+.award.smol .stamp { background: var(--ink); color: var(--paper); border-color: var(--ink); rotate: -4deg; }
+.award .who { display: block; max-width: 100%; white-space: nowrap; font: 900 clamp(22px, 7.5cqw, 32px)/1.05 var(--display); letter-spacing: -.02em; }
+.award .heft { font: 900 clamp(40px, 15cqw, 64px)/.95 var(--display); letter-spacing: -.04em; margin: 2px 0 6px; }
+.award.smol .heft { font-size: clamp(20px, 6.5cqw, 28px); margin: 0 0 4px; }
+.award p { font-size: 14px; line-height: 1.35; font-weight: 600; }
+.award.big p { color: var(--paper); }
+@container (max-height: 640px) { .award p { font-size: 12.5px; } .award .heft { font-size: clamp(34px, 12cqw, 52px); } }
+.stamp.verdict { background: var(--fg); color: var(--bg); border-color: var(--fg); margin-top: 2px; }
+.post .stamp.verdict { rotate: -3deg; margin: 8px 0 6px; font-size: 15px; }
+@container (max-height: 600px) { .stamp.verdict { font-size: 13px; padding: 5px 9px; border-width: 2px; } .post .stamp.verdict { margin: 3px 0 2px; font-size: 12px; } .tiles + .key { display: none; } }
+.rice { left: 0; right: 0; bottom: 0; height: 33%; }
+.rice i { position: absolute; width: 7px; height: 15px; border-radius: 50%; background: #fffdf6; box-shadow: 0 0 0 1.5px var(--ink); rotate: var(--r); }
+.ribbon { display: flex; gap: 3px; height: 64px; border-radius: 16px; overflow: hidden; }
+.ribbon i { display: block; height: 100%; min-width: 4px; }
+.mkey { list-style: none; display: grid; gap: 7px; font-size: 16px; font-weight: 700; }
+.mkey li { display: grid; grid-template-columns: 16px 1fr auto; gap: 10px; align-items: center; }
+.mkey li i { width: 16px; height: 16px; border-radius: 4px; }
+.tape { left: -30%; right: -30%; background: var(--ink); color: var(--sun); font: 900 15px/1 var(--display); letter-spacing: .14em; padding: 10px 0; white-space: nowrap; overflow: hidden; rotate: var(--rot); }
+.ream { position: relative; display: flex; flex-direction: column; height: clamp(90px, 22cqh, 190px); border: 3px solid var(--ink); border-radius: 8px; overflow: hidden; box-shadow: 6px 6px 0 var(--ink); }
+.ream i { display: block; min-height: 3px; }
+.ream::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(0deg, rgba(0,0,0,.18) 0 1px, transparent 1px 5px); }
+.lkey { list-style: none; display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 14px; font-weight: 800; }
+.lkey li { display: flex; align-items: center; gap: 6px; }
+.lkey i { width: 12px; height: 12px; border-radius: 3px; border: 1.5px solid var(--ink); }
+.branch { width: 100%; height: auto; overflow: visible; }
+.folders { display: grid; margin-top: 6px; }
+.folder { position: relative; background: var(--paper); color: var(--ink); border: 2.5px solid var(--ink); border-radius: 3px 12px 12px 12px; height: 74px; padding: 10px 14px; margin-top: -16px; box-shadow: 4px 4px 0 var(--ink); rotate: calc((var(--i) - 1.5) * 1.3deg); font-weight: 800; font-size: 15px; }
+.folder:first-child { margin-top: 16px; }
+.folder::before { content: ""; position: absolute; left: -2.5px; top: -16px; width: 42%; height: 16px; background: var(--paper); border: 2.5px solid var(--ink); border-bottom: 0; border-radius: 10px 10px 0 0; }
+.folder span { display: block; max-width: 58%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.folder .stamp { position: absolute; right: 12px; top: 9px; color: var(--tomato); font-size: 19px; padding: 5px 9px; }
+.dotplot { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; align-items: end; }
+.dotplot > div { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.dotplot .dots { display: flex; flex-direction: column-reverse; gap: 3px; }
+.dotplot i { width: var(--ds); height: var(--ds); border-radius: 50%; background: color-mix(in srgb, var(--fg) 28%, transparent); }
+.dotplot .hi i { background: var(--ac); }
+.dotplot .m { font: 11px var(--mono); opacity: .75; }
+.dotplot .hi .m { opacity: 1; font-weight: 700; color: var(--ac); }
+.sticker.huge { align-self: flex-start; max-width: 100%; white-space: nowrap; font: 900 clamp(40px, 15cqw, 68px)/1.05 var(--display); letter-spacing: -.03em; padding: 14px 20px 16px; border-radius: 22px; border-width: 3px; box-shadow: 7px 7px 0 var(--ink); rotate: -4deg; }
+.stamp.big { align-self: flex-end; margin-top: -26px; margin-right: 4px; font-size: clamp(26px, 9cqw, 38px); background: var(--bg); rotate: 8deg; }
+.duo { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.duo div { border: 2.5px solid currentColor; border-radius: 16px; padding: 10px 14px; }
+.duo b { display: block; font: 900 clamp(28px, 9cqw, 40px)/1 var(--display); letter-spacing: -.02em; }
+.duo span { font-size: 14px; font-weight: 700; }
+.chat { display: flex; flex-direction: column; }
+.silence { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: clamp(130px, 27cqh, 240px); margin: 8px 0; text-align: center;
+  background: repeating-linear-gradient(to bottom, currentColor 0 7px, transparent 7px 15px) center / 3px 100% no-repeat; }
+.silence b { background: var(--bg); padding: 6px 12px; font: 900 clamp(34px, 12cqw, 54px)/1 var(--display); letter-spacing: -.03em; white-space: nowrap; max-width: 100%; }
+.silence span { background: var(--bg); padding: 2px 10px; font: 12px var(--mono); opacity: .85; }
+.tally { display: flex; flex-wrap: wrap; gap: 12px 14px; align-items: center; }
+.tally i { position: relative; width: 26px; height: 32px; background: repeating-linear-gradient(90deg, var(--ink) 0 3px, transparent 3px 7.66px); }
+.tally i::after { content: ""; position: absolute; left: -5px; right: -5px; top: 50%; height: 3px; background: var(--ink); rotate: -28deg; }
+.tally i.p { width: calc(var(--n) * 7.66px - 4.66px); } .tally i.p::after { display: none; }
+.tally span { font: 900 22px var(--display); }
+.arch-emoji { font-size: clamp(92px, min(36cqw, 19cqh), 168px); line-height: 1; animation: bob 2.4s ease-in-out infinite !important; align-self: flex-start; }
+@keyframes bob { 50% { transform: translateY(-8px) rotate(-4deg); } }
+.moon { width: 90px; height: 90px; border-radius: 50%; right: 26px; top: 40px; box-shadow: -18px 10px 0 0 var(--sun); }
+.fullmoon { width: 54cqw; height: 54cqw; border-radius: 50%; right: -13cqw; top: -21cqw; background: var(--sun); }
+.star { width: 3px; height: 3px; background: #fff; border-radius: 50%; animation: twinkle 3s ease-in-out infinite !important; }
+@keyframes twinkle { 50% { opacity: .2; } }
+.blob { border-radius: 50%; background: color-mix(in srgb, var(--fg) 8%, transparent); }
+.deco { position: absolute; z-index: 0 !important; pointer-events: none; animation: none !important; }
+
+/* ---------- share card ---------- */
+.share-wrap { display: flex; flex-direction: column; gap: 10px; flex: 1; min-height: 0; }
+#share { display: none; }
+.share-frame { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }
+#shareimg { display: block; width: auto; height: auto; max-width: 100%; max-height: 100%; border-radius: 12px; box-shadow: 7px 7px 0 var(--ac); }
+.actions { display: flex; gap: 8px; }
+.actions button { flex: 1; min-height: 50px; font: 800 16px var(--body); padding: 12px; border-radius: 14px; border: 2px solid var(--fg); background: var(--ac); color: var(--ink); cursor: pointer; }
+.actions button.ghost { background: transparent; color: var(--fg); }
+.actions button:active { transform: translateY(1px); }
+.actions2 { display: flex; justify-content: space-between; gap: 6px; }
+.actions2 button { white-space: nowrap; }
+@container (max-width: 340px) { .share-wrap .actions2 button { font-size: 12px; } }
+.actions2 button { background: none; border: 0; color: var(--fg); font: 700 14px var(--body); min-height: 44px; padding: 0 4px; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+
+/* ---------- details panel ---------- */
+.more { position: absolute; z-index: 7; left: 50%; bottom: 18px; transform: translateX(-50%); min-height: 44px; max-width: calc(100% - 40px); padding: 0 18px; border-radius: 999px; border: 0; background: var(--fg); color: var(--bg); font: 800 14px var(--body); cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-shadow: 3px 4px 0 rgba(0,0,0,.35); }
+.more[hidden] { display: none; }
+.more:focus-visible, .sheet button:focus-visible { outline: 3px solid var(--ac); outline-offset: 2px; }
+.scrim { position: absolute; inset: 0; z-index: 8; background: rgba(0,0,0,.4); opacity: 0; visibility: hidden; transition: opacity .25s, visibility 0s .25s; }
+.scrim.open { opacity: 1; visibility: visible; transition: opacity .25s; }
+.sheet { position: absolute; left: 0; right: 0; bottom: 0; z-index: 9; max-height: 82%; display: flex; flex-direction: column; background: var(--bg); color: var(--fg); border-radius: 24px 24px 0 0; box-shadow: 0 -10px 40px rgba(0,0,0,.35);
+  transform: translateY(100%); visibility: hidden; transition: transform .3s cubic-bezier(.2,.8,.2,1), visibility 0s .3s; }
+.sheet.open { transform: none; visibility: visible; transition: transform .3s cubic-bezier(.2,.8,.2,1); }
+.sheet header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px 8px 24px; border-bottom: 2px solid color-mix(in srgb, var(--fg) 15%, transparent); }
+.sheet h3 { font: 900 22px/1.1 var(--display); letter-spacing: -.02em; }
+.sheet header button { flex: none; width: 44px; height: 44px; border-radius: 50%; border: 2px solid var(--fg); background: transparent; color: var(--fg); font: 800 17px var(--body); cursor: pointer; }
+.sheet-body { overflow-y: auto; padding: 16px 24px 30px; display: grid; gap: 16px; overscroll-behavior: contain; }
+.sheet h4 { font: 900 16px var(--display); margin-top: 6px; }
+.seg { display: grid; grid-template-columns: 1fr 1fr; border: 2px solid var(--fg); border-radius: 14px; overflow: hidden; }
+.seg label { position: relative; }
+.seg input { position: absolute; opacity: 0; }
+.seg span { display: block; text-align: center; padding: 12px; font-weight: 800; cursor: pointer; }
+.seg input:checked + span { background: var(--ac); color: var(--ink); }
+.seg input:focus-visible + span { outline: 3px solid var(--fg); outline-offset: -5px; }
+.opts { display: grid; gap: 4px; font-size: 16px; font-weight: 600; }
+.opts label { display: flex; gap: 10px; align-items: center; min-height: 40px; cursor: pointer; }
+.opts input { width: 20px; height: 20px; accent-color: var(--ac); }
+
+.toast { position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%); background: var(--paper); color: var(--ink); padding: 8px 14px; border-radius: 10px; font-weight: 700; font-size: 14px; z-index: 10; opacity: 0; transition: opacity .25s; pointer-events: none; }
+.toast.show { opacity: 1; }
+.nav { position: absolute; inset: 0; z-index: 4; display: grid; grid-template-columns: 30% 70%; }
+html.video .nav, html.video .more, html.video .hint, html.video .actions, html.video .actions2, html.video .below { display: none !important; }
+.nav button { background: none; border: 0; cursor: pointer; }
+.nav button:focus-visible { outline: 3px solid var(--fg); outline-offset: -6px; }
+.below { position: fixed; bottom: 10px; left: 0; right: 0; text-align: center; font: 12px var(--mono); color: #777; }
+@media (max-width: 519px) { .below { display: none; } }
+/* short phones: these come late so they win over the base sizes above */
+@container (max-height: 600px) { .arch-emoji { font-size: 15cqh; } .dotplot i { width: calc(var(--ds) * .8); height: calc(var(--ds) * .8); } }
+@media (max-height: 640px) { .body { gap: 10px; } .hours-chart { margin-top: 44px; } .folder { height: 62px; } .silence { min-height: 96px; } }
+/* one signature entrance per reworked card, and a straight-edge wipe between cards */
+@media (prefers-reduced-motion: no-preference) {
+  .card.active .marks { animation: ink .45s ease-out .2s both; }
+  .card.active .alarm { animation: ring .32s ease-out .3s both; }
+  .card.active .slips { animation: settle .34s cubic-bezier(.3,1.4,.5,1) .15s both; }
+  .card:not(.active):not(.leaving) { transition: none; }
+  .card.leaving { opacity: 1; visibility: visible; transform: none; transition: none; z-index: 1; }
+  .card.leaving .hours-chart i { height: var(--h); } .card.leaving .bar .track i { width: var(--w); }
+  .card.active.wipe { z-index: 2; transition: none; animation: wipe .2s cubic-bezier(.3,.7,.3,1) both; }
+  .card.active.wipe.back { animation-name: wipe-back; }
+}
+@keyframes ink { from { clip-path: inset(0 -8% 100%); } to { clip-path: inset(0 -8% 0); } }
+@keyframes ring { 0%, 55% { rotate: 1deg; } 30%, 80% { rotate: -7deg; } }
+@keyframes settle { from { opacity: 0; transform: translateY(-6px) rotate(-2deg); } }
+@keyframes wipe { from { clip-path: inset(0 0 0 100%); } to { clip-path: inset(0); } }
+@keyframes wipe-back { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
+/* tall phones: give the sparser cards' visuals more room instead of leaving the bottom empty */
+@container (min-height: 760px) {
+  .ribbon { height: 10cqh; }
+  .mkey { gap: 12px; font-size: 18px; }
+  #card-records .body, #card-models .body { gap: 22px; }
+  .tally { gap: 16px 18px; } .tally i { height: 40px; }
+}
+/* privacy check */
+.audit { list-style: none; display: grid; margin: 4px 0 18px; }
+.audit label { display: grid; grid-template-columns: 22px 1fr auto; gap: 12px; align-items: start; padding: 10px 0; border-bottom: 1px solid color-mix(in srgb, var(--fg) 16%, transparent); cursor: pointer; }
+.audit input { width: 20px; height: 20px; margin: 2px 0 0; accent-color: var(--ac); }
+.audit b { display: block; font-size: 16px; }
+.audit small { display: block; font-size: 13px; opacity: .75; margin-top: 2px; }
+.audit em { font: 700 11px var(--mono); font-style: normal; text-transform: uppercase; letter-spacing: .04em; padding: 3px 8px; border-radius: 999px; background: var(--ac); color: var(--bg); white-space: nowrap; }
+.audit input:not(:checked) ~ span { opacity: .5; text-decoration: line-through; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after, .hint, .star, .arch-emoji, .stamp { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<main class="stage" aria-label="Claude Wrapped">
+  <div class="frame" id="frame">
+    <div class="progress" id="progress" aria-hidden="true"></div>
+    <div id="cards"></div>
+    <div class="nav" id="nav" aria-label="Story navigation">
+      <button id="prev" aria-label="Previous card"></button>
+      <button id="next" aria-label="Next card"></button>
+    </div>
+    <button class="more" id="more" hidden></button>
+    <div class="scrim" id="scrim"></div>
+    <section class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
+      <header><h3 id="sheet-title"></h3><button id="sheet-close" aria-label="Close">✕</button></header>
+      <div class="sheet-body" id="sheet-body"></div>
+    </section>
+    <div class="toast" id="toast" role="status"></div>
+  </div>
+</main>
+<div class="below">← → or click to move · <a href="#share" style="color:#999" id="skip">skip to the share card</a></div>
+<script id="wrapped-data" type="application/json">"__WRAPPED_DATA__"</script>
+<script data-cw>
+(() => {
+// the page as it arrived, before any cards are drawn: share copies are made from this
+const PRISTINE = document.documentElement.cloneNode(true);
+const W = JSON.parse(document.getElementById("wrapped-data").textContent);
+/*__PRIVACY__*/
+const C = { ink: "#141414", paper: "#F4EEE3", clay: "#D97757", lime: "#CCFF4D", pink: "#FF8AC2", cobalt: "#3046FF", sun: "#FFCB3D", mint: "#2FD3A0", night: "#0B0F2E", plum: "#4A1D6B", tomato: "#FF5A36", sky: "#8FD3FF" };
+const FONTS = { display: '"Arial Black", "Archivo Black", "Helvetica Neue", Helvetica, Arial, sans-serif', body: 'system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif', mono: 'ui-monospace, "Cascadia Mono", "SF Mono", Consolas, Menlo, monospace' };
+const T = W.totals, TM = W.time, Y = W.you, CW = W.claudeWork, WD = W.weird || {};
+const $ = (id) => document.getElementById(id);
+
+// ---------- helpers ----------
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const fmt = (n) => Math.round(n || 0).toLocaleString("en-US");
+const compact = (n) => { n = n || 0; const a = Math.abs(n); if (a >= 1e9) return (n / 1e9).toFixed(a >= 1e10 ? 0 : 1) + "B"; if (a >= 1e6) return (n / 1e6).toFixed(a >= 1e7 ? 0 : 1) + "M"; if (a >= 1e4) return Math.round(n / 1e3) + "K"; return fmt(n); };
+const numText = (n, f) => (f === "compact" ? compact(n) : f === "usd" ? "$" + fmt(n) : f === "bytes" ? sizeLabel(n) : fmt(n));
+const num = (n, f = "int") => `<span class="num" data-count="${n || 0}" data-fmt="${f}">${numText(n, f)}</span>`;
+const usd = (n) => "$" + (n >= 10 || n === 0 ? fmt(n) : n.toFixed(2)); // $158, $7.40
+const sizeLabel = (b) => { b = b || 0; const u = [[1e12, "TB"], [1e9, "GB"], [1e6, "MB"], [1e3, "KB"]].find(([v]) => b >= v); if (!u) return `${fmt(b)} bytes`; const x = b / u[0]; return `${x >= 10 ? fmt(x) : x.toFixed(1)} ${u[1]}`; };
+const plural = (n, one, many = one + "s") => (Math.round(n) === 1 ? one : many);
+const IRREGULAR = { goose: "geese", mouse: "mice", child: "children", person: "people", man: "men", woman: "women", tooth: "teeth", foot: "feet", ox: "oxen", sheep: "sheep", fish: "fish", deer: "deer", moose: "moose", wolf: "wolves", leaf: "leaves", knife: "knives", life: "lives", cactus: "cacti", octopus: "octopuses" };
+const pluralWord = (w) => { const l = w.toLowerCase(); if (IRREGULAR[l]) return IRREGULAR[l]; if (/[^aeiou]y$/i.test(w)) return w.slice(0, -1) + "ies"; return /(s|x|z|ch|sh)$/i.test(w) ? w + "es" : w + "s"; };
+const censor = (w) => (w ? w[0] + "*".repeat(Math.max(1, w.length - 1)) : "");
+const durLabel = (min) => { if (!min) return "0m"; const h = min / 60; if (h >= 48) return `${fmt(h)} hours`; if (h >= 1) return `${Math.floor(h)}h ${Math.round(min % 60)}m`; return `${Math.round(min)} min`; };
+const dateLong = (ms) => new Date(ms).toLocaleDateString("en-US", { month: "long", day: "numeric" });
+const dayShort = (d) => new Date(d + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" });
+const bar = (label, pct, right, sub) => `<div class="bar"><span>${label}${sub ? ` <small>${sub}</small>` : ""}</span><span>${right}</span><div class="track"><i style="--w:${Math.max(2, Math.min(100, pct))}%"></i></div></div>`;
+const deco = (cls, style) => `<i class="deco ${cls}" style="${style}"></i>`;
+const stars = (n) => Array.from({ length: n }, (_, i) => deco("star", `left:${(i * 37 + 11) % 100}%;top:${(i * 53 + 7) % 60}%;animation-delay:${(i % 7) * 0.4}s`)).join("");
+const note = (s) => `<p class="note">${s}</p>`;
+const more = (label, title, html) => ({ label, title, html });
+const trunc = (s, n) => (s.length > n ? s.slice(0, n - 1) + "…" : s);
+
+const TOOL_NICK = { Bash: "terminal goblin", PowerShell: "Windows wizardry", Read: "reading the manual", Edit: "tiny surgeries", MultiEdit: "many tiny surgeries", Write: "brand-new files", Grep: "ctrl+F energy", Glob: "finding things", Agent: "hiring interns", Task: "hiring interns", WebSearch: "googling it", WebFetch: "reading the internet", MCP: "plugins & connectors", TodoWrite: "making lists", TaskCreate: "making lists", TaskUpdate: "updating lists", ToolSearch: "looking for tools", Workflow: "summoning a squad", SendUserFile: "sending you stuff", Monitor: "watching things", Skill: "using skills", AskUserQuestion: "asking you", NotebookEdit: "notebook doodles", Artifact: "making pages" };
+const GIT_QUIP = { status: "Checking if anything changed, like refreshing your inbox.", diff: "Staring at what changed. Then staring again.", add: "Staging things. Very theatrical.", log: "Reading its own diary.", commit: "Committing. More than some people.", push: "Shipping it. Bravely.", checkout: "Switching branches like outfits.", show: "Show and tell, but for code." };
+
+// ---------- cards ----------
+// Each card leads with one big thing. Everything else it knows goes in `more`, the details panel.
+const cards = [];
+const HIDDEN = new Set((W.meta.share && W.meta.share.hidden) || []); // cards left out of a share copy
+const add = (c) => { if (!HIDDEN.has(c.id)) cards.push(c); };
+const firstLabel = W.meta.firstDay ? dateLong(W.meta.firstDay) : "January";
+const perDay = T.prompts / Math.max(1, T.activeDays);
+
+add({ id: "intro", bg: C.clay, fg: C.ink, ac: C.paper, html: `
+  <div class="kicker">claude wrapped · ${W.meta.year}</div>
+  <div class="intro-year">${W.meta.year}</div>
+  <h1 class="display xxl">${W.meta.name ? esc(W.meta.name) + ", your" : "Your"} year with Claude was <em>a&nbsp;lot.</em></h1>
+  <p class="lede">Since ${firstLabel}. Let's look at the damage.</p>
+  <div class="hint">tap to start →</div>` });
+
+add({ id: "prompts", bg: C.ink, fg: C.paper, ac: C.lime, html: `
+  <div class="kicker">// the texts</div>
+  <p class="pre">You sent Claude</p>
+  <div class="bubble me"><div class="mega">${num(T.prompts)}</div></div>
+  <p class="post" style="align-self:flex-end">messages.</p>
+  <div class="bubble them">That's about ${fmt(perDay)} a day. ${perDay >= 40 ? "Clingy. Cute, though." : perDay >= 15 ? "Do I get weekends off?" : "Very healthy of you."}</div>
+  ${deco("blob", "width:260px;height:260px;right:-90px;top:-70px")}`,
+  more: more("Sessions & days", "The texts", `
+    <div class="facts">
+      <div><span>sessions</span><b>${fmt(T.sessions)}</b></div>
+      <div><span>active days</span><b>${fmt(T.activeDays)}</b></div>
+      <div><span>projects</span><b>${fmt(T.projects)}</b></div>
+      <div><span>per active day</span><b>${fmt(perDay)}</b></div>
+    </div>
+    ${note("Only counts what you actually typed. Auto-pings, command output and interruptions don't count.")}`) });
+
+{
+  const d = T.hours / 24, wk = d > 160, n = d / (wk ? 7 : 1), full = Math.floor(n), part = n - full;
+  const ts = n <= 30 ? 28 : n <= 80 ? 20 : 13;
+  const tiles = "<i></i>".repeat(full) + (part > 0.05 ? `<i class="part" style="--p:${Math.round(part * 100)}%"></i>` : "");
+  const jobs = T.hours / 2080; // a full-time job: 40 hours a week, 52 weeks
+  const job = jobs >= 1.05 ? `${Math.round(jobs * 10) / 10}× a full-time job` : jobs >= 0.95 ? "A whole full-time job" : jobs >= 0.25 ? `${Math.round(jobs * 100)}% of a full-time job` : T.hours >= 40 ? `${fmt(T.hours / 40)} work ${plural(T.hours / 40, "week")}` : "";
+  const head = d >= 1 ? (d % 1 >= 0.5 ? `Nearly ${fmt(Math.ceil(d))} days` : `Over ${fmt(Math.floor(d))} ${plural(Math.floor(d), "day")}`) : "Not even a day";
+  add({ id: "hours", bg: C.sun, fg: C.ink, ac: C.ink, html: `
+    <div class="kicker">// time served</div>
+    <div class="mega">${num(T.hours)}</div>
+    <p class="post">hours together.</p>
+    ${d >= 1 ? `<div class="tiles" style="--ts:${ts}px" aria-hidden="true">${tiles}</div><p class="key">each ■ = one ${wk ? "week" : "day"}</p>` : ""}
+    <p class="lede"><b>${head}</b>, nonstop. No sleep. No snacks.</p>
+    ${job ? `<span class="stamp verdict">${job}</span>` : ""}
+    ${deco("blob", "width:180px;height:180px;right:-50px;top:90px;background:rgba(255,255,255,.35)")}`,
+    more: more("Other ways to count", "Time served", `
+      <ul class="equals">
+        <li><span>=</span><span>Shrek, ${fmt(T.hours / 1.5)} times back to back.</span></li>
+        <li><span>=</span><span>${fmt(T.hours / 8)} workdays, if you believe in those.</span></li>
+        ${jobs >= 0.25 ? `<li><span>=</span><span>A full-time job is about 2,080 hours a year. You did ${Math.round(jobs * 100)}% of one with Claude.</span></li>` : ""}
+        <li><span>=</span><span>Longest session: ${durLabel(W.sessions.longestMinutes)}${W.sessions.longestStart ? ` (it started ${esc(W.sessions.longestStart)})` : ""}.</span></li>
+      </ul>
+      ${note("Sessions running side by side count separately.")}`) });
+}
+
+{
+  const max = Math.max(...TM.hour, 1), ph = TM.peakHour;
+  const isNight = (h) => h >= 22 || h < 5;
+  const pinSide = ph <= 2 ? "l" : ph >= 21 ? "r" : "";
+  const bars = TM.hour.map((v, h) => `<i class="${h === ph ? "peak" : isNight(h) ? "night" : ""}" style="--h:${Math.max(2, (100 * v) / max)}%">${h === ph ? `<b class="pin ${pinSide}">${TM.peakHourLabel}</b>` : ""}</i>`).join("");
+  const cap = TM.nightPct >= 20 ? `<b>${TM.nightPct}%</b> after dark (10 PM – 5 AM)` : TM.morningPct >= 30 ? `<b>${TM.morningPct}%</b> before 9 AM. You and the birds.` : "Mostly daytime. We love that for you.";
+  const quip = TM.nightPct >= 35 ? "Normal people were asleep. Claude wasn't. Neither were you."
+    : TM.morningPct >= 30 ? "You and the birds, terrorizing the morning." : "A respectable, daytime relationship. Boring. We love that for you.";
+  add({ id: "clock", bg: C.night, fg: C.paper, ac: C.sun, html: `
+    <div class="kicker">// the clock</div>
+    <p class="pre">Your peak hour</p>
+    <div class="hours-chart" role="img" aria-label="Prompts by hour of day. Peak: ${TM.peakHourLabel}">${bars}</div>
+    <div class="axis"><span>12a</span><span>6a</span><span>12p</span><span>6p</span><span>11p</span></div>
+    <p class="lede">${TM.nightPct >= 20 ? `<span class="swatch"></span>` : ""}${cap}</p>
+    ${deco("moon", "")}${stars(18)}`,
+    more: more("Latest prompt & favorite day", "The clock", `
+      <div class="facts">
+        ${TM.latestNight ? `<div><span>latest prompt</span><b>${TM.latestNight.time}</b><small>${esc(TM.latestNight.date)}</small></div>` : ""}
+        <div><span>favorite day</span><b>${TM.peakDowLabel}</b><small>${TM.weekendPct}% on weekends</small></div>
+        <div><span>after 10 PM</span><b>${TM.nightPct}%</b><small>of your prompts</small></div>
+        <div><span>before 9 AM</span><b>${TM.morningPct}%</b><small>of your prompts</small></div>
+      </div>
+      ${note(quip)}`) });
+}
+
+{
+  const y = W.meta.year, b = TM.busiestDay;
+  const counts = Object.values(TM.calendar).filter((n) => n > 0).sort((a, c) => a - c);
+  const q = (p) => counts[Math.floor(p * (counts.length - 1))] || 1;
+  const cuts = [q(0.25), q(0.5), q(0.8)];
+  let traces = false;
+  const half = (m0) => {
+    const start = new Date(y, m0, 1), cells = [];
+    for (let i = 0; i < start.getDay(); i++) cells.push(`<i class="out"></i>`);
+    for (let d = new Date(start); d.getFullYear() === y && d.getMonth() < m0 + 6; d.setDate(d.getDate() + 1)) {
+      const key = `${y}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+      const n = TM.calendar[key];
+      let cls = "";
+      if (n > 0) cls = n <= cuts[0] ? "l1" : n <= cuts[1] ? "l2" : n <= cuts[2] ? "l3" : "l4";
+      else if (n === 0 || TM.calendarSources[key]) { cls = "trace"; traces = true; }
+      if (b && key === b.date) cls += " best";
+      cells.push(`<i class="${cls}" title="${key}${n ? ` · ${n} prompts` : cls ? " · traces" : ""}"></i>`);
+    }
+    const names = (m0 ? "JASOND" : "JFMAMJ").split("").map((m) => `<span>${m}</span>`).join("");
+    return `<div class="half"><div class="heat">${cells.join("")}</div><div class="months">${names}</div></div>`;
+  };
+  const grids = half(0) + half(6);
+  const s = TM.streak;
+  // what share of the days since you started had Claude in them, as a simple fraction
+  const yEnd = new Date(y, 11, 31, 23, 59).getTime(), made = Date.parse(W.meta.generatedAt) || yEnd;
+  const since = Math.max(W.meta.firstDay || new Date(y, 0, 1).getTime(), new Date(y, 0, 1).getTime());
+  const span = Math.max(1, Math.round((Math.min(made, yEnd) - since) / 864e5) + 1), share = T.activeDays / span;
+  const FR = [[1, 10], [1, 5], [1, 4], [1, 3], [2, 5], [1, 2], [3, 5], [2, 3], [3, 4], [4, 5], [9, 10]];
+  const fr = FR.reduce((a, f) => (Math.abs(f[0] / f[1] - share) < Math.abs(a[0] / a[1] - share) ? f : a));
+  const every = span < 14 ? "" : share >= 0.95 ? "Basically every day" : `${fr[0]} of every ${fr[1]} days`;
+  add({ id: "calendar", bg: C.mint, fg: C.ink, ac: C.paper, html: `
+    <div class="kicker">// every single day</div>
+    <div class="mega mid">${num(T.activeDays)}</div>
+    <p class="post">${plural(T.activeDays, "day")} with Claude.${every ? ` <span class="stamp verdict">${every}</span>` : ""}</p>
+    <div role="img" aria-label="Activity calendar" style="display:grid;gap:10px">${grids}</div>
+    <div class="legend"><span>less</span><i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i><span>more</span>${traces ? `<span class="gap"></span><i class="trace"></i><span>git/file traces</span>` : ""}</div>
+    ${b ? `<p class="lede"><span class="ring"></span>Busiest: <b>${dayShort(b.date)}</b>, ${fmt(b.prompts)} prompts.</p>` : ""}`,
+    more: more("Streaks", "Every single day", `
+      <div class="facts">
+        <div><span>longest streak</span><b>${s.longest} ${plural(s.longest, "day")}</b><small>${s.longestRange[0] ? `${dayShort(s.longestRange[0])} – ${dayShort(s.longestRange[1])}` : ""}</small></div>
+        <div><span>current streak</span><b>${s.current} ${plural(s.current, "day")}</b><small>${s.current >= 7 ? "don't you dare break it" : s.current ? "keep it going" : "it's never too late"}</small></div>
+      </div>
+      ${b ? `<p class="lede">Busiest day: <b>${esc(b.label)}</b>, ${fmt(b.prompts)} prompts. What happened?</p>` : ""}
+      ${traces ? note("Outlined squares are days found only in git commits or file changes, from before Claude Code's logs begin.") : ""}`) });
+}
+
+if (WD.calendar) {
+  const c = WD.calendar, u = c.unhinged, a0 = c.angel[0];
+  let hero = "";
+  if (u) {
+    const m = u.label.match(/^(.*?), (\d+ [AP]M)–(\d+ [AP]M)$/);
+    const date = m ? m[1] : "", t = m ? (m[2].slice(-2) === m[3].slice(-2) ? `${m[2].slice(0, -3)}–${m[3]}` : `${m[2]}–${m[3]}`) : u.label;
+    hero = `<p class="pre">Your most unhinged hour</p>
+      <div class="alarm"><span class="tab">${esc(date)}</span><b class="fit">${esc(t)}</b></div>
+      <p class="lede"><b>${fmt(u.prompts)} prompts</b> in 60 minutes. ${u.prompts >= 60 ? "Were you okay?" : "Busy little bee."}</p>`;
+  } else if (a0) {
+    hero = `<p class="pre">Your lucky number</p>
+      <div class="alarm"><b>${esc(a0.label)}</b></div>
+      <p class="lede"><b>${fmt(a0.count)} ${plural(a0.count, "prompt")}</b> at exactly ${esc(a0.label)}. ${esc(a0.quip)}</p>`;
+  } else if (c.fullMoons) {
+    hero = `<div class="mega">${num(c.fullMoons)}</div><p class="post">full moons online.</p><p class="lede">${c.fullMoons / Math.max(1, c.moonsSoFar) >= 0.5 ? "Werewolf behavior." : "Mostly human."}</p>`;
+  }
+  const extra = `
+    ${c.angel.length ? `<div class="facts">${c.angel.map((a) => `<div><span>prompts at ${a.label}</span><b>×${fmt(a.count)}</b><small>${a.quip}</small></div>`).join("")}</div>` : ""}
+    ${c.holidays.length ? `<h4>Holidays you spent with Claude</h4><div class="chips2">${c.holidays.map((h) => `<span>${esc(h.name)}${h.prompts ? ` <small>×${fmt(h.prompts)}</small>` : ""}</span>`).join("")}</div>` : ""}
+    <ul class="equals">
+      ${c.moonsSoFar ? `<li><span>🌕</span><span>Online for ${c.fullMoons} of ${c.moonsSoFar} full moons. ${c.fullMoons / c.moonsSoFar >= 0.5 ? "Werewolf behavior." : "Mostly human."}</span></li>` : ""}
+      ${c.friday13.length ? `<li><span>🔪</span><span>Coded on Friday the 13th (${c.friday13.map((f) => esc(f.date)).join(", ")}). Brave.</span></li>` : ""}
+    </ul>`;
+  if (hero) add({ id: "weird-days", bg: C.ink, fg: C.paper, ac: C.sun, html: `
+    <div class="kicker">// suspicious timestamps</div>
+    ${hero}
+    ${deco("fullmoon", "")}${stars(10)}`,
+    more: c.angel.length || c.holidays.length || c.moonsSoFar || c.friday13.length ? more("More coincidences", "Suspicious timestamps", extra) : null });
+}
+
+{
+  const tk = W.tokens, rr = Math.max(0, Math.min(100, Math.round(tk.rereadPct || 0)));
+  add({ id: "tokens", bg: C.cobalt, fg: C.paper, ac: C.lime, html: `
+    <div class="kicker">// tokens</div>
+    <div class="mega">${num(tk.total, "compact")}</div>
+    <p class="post">tokens through Claude's brain.</p>
+    ${tk.total ? `<div class="marks" role="img" aria-label="${rr} of every 100 tokens were Claude re-reading">${'<i class="on"></i>'.repeat(rr)}${"<i></i>".repeat(100 - rr)}</div>
+    <div class="split-key"><span>${rr}% re-read. Goldfish energy.</span><span>${100 - rr}% new</span></div>` : ""}
+    ${deco("blob", "width:300px;height:300px;left:-120px;bottom:-140px")}`,
+    more: more("Where they went", "Tokens", `
+      <ul class="equals">
+        <li><span>=</span><span>Claude wrote you about ${compact(tk.words)} words. That's <b>${tk.warAndPeace}</b> copies of <i>War and Peace</i>, with more semicolons.</span></li>
+        <li><span>=</span><span>${rr}% of it was Claude re-reading stuff it had already read.</span></li>
+        ${tk.thinkingHours ? `<li><span>=</span><span>It spent ${fmt(tk.thinkingHours)} hours just… thinking. Hmm.</span></li>` : ""}
+      </ul>
+      ${note(`${compact(tk.output)} written · ${compact(tk.input + tk.cacheWrite)} sent in fresh · ${compact(tk.cacheRead)} re-read from cache`)}`) });
+}
+
+if (W.cost) {
+  // What the tokens would have cost at API prices, against Anthropic's published Claude Code spend.
+  // Only "top 10%" is backed by a real number, so that's as far as the verdict goes.
+  const k = W.cost, pd = k.perDay;
+  const rows = HIDDEN.has("models") ? [] : k.byModel.length > 4 ? [...k.byModel.slice(0, 3), { name: `${k.byModel.length - 3} others`, usd: k.byModel.slice(3).reduce((a, m) => a + m.usd, 0) }] : k.byModel;
+  const verdict = k.tier === "top10" ? "Top 10%" : k.tier === "above" ? "Above average" : "Thrifty";
+  const lede = k.tier === "top10" ? `<b>${usd(pd)} a day.</b> 9 in 10 developers spend under ${usd(k.p90PerDay)}.`
+    : `<b>${usd(pd)} a day.</b> The average developer spends about ${usd(k.avgPerDay)}.${k.tier === "below" ? " Look at you, saving money." : ""}`;
+  const top = Math.max(pd, k.p90PerDay);
+  add({ id: "bill", bg: C.sky, fg: C.ink, ac: C.ink, html: `
+    <div class="kicker">// the bill</div>
+    <p class="pre">If you'd paid API prices</p>
+    <div class="receipt"><div>
+      <div class="rh">CLAUDE · ${W.meta.year}</div>
+      ${rows.map((m) => `<div class="rr"><span>${esc(m.name)}</span><i></i><span>${usd(m.usd)}</span></div>`).join("")}
+      <div class="rt">TOTAL<b class="fit">${num(k.total, "usd")}</b></div>
+    </div><span class="stamp">${verdict}</span></div>
+    <p class="lede">${lede}</p>`,
+    more: more("How you compare", "The bill", `
+      <div class="bars big">
+        ${bar("You", (100 * pd) / top, `${usd(pd)}/day`)}
+        ${bar("9 in 10 developers", (100 * k.p90PerDay) / top, `under ${usd(k.p90PerDay)}`)}
+        ${bar("The average developer", (100 * k.avgPerDay) / top, usd(k.avgPerDay))}
+      </div>
+      <div class="facts">
+        <div><span>total</span><b>${usd(k.total)}</b><small>over ${fmt(k.days)} ${plural(k.days, "day")} of Claude working</small></div>
+        <div><span>vs. average</span><b>${k.timesAvg >= 10 ? fmt(k.timesAvg) : k.timesAvg}×</b><small>an average developer's day</small></div>
+      </div>
+      ${!HIDDEN.has("models") && k.byModel.length > 4 ? `<h4>Every model</h4><div class="bars small">${k.byModel.map((m) => bar(esc(m.name), (100 * m.usd) / k.byModel[0].usd, usd(m.usd))).join("")}</div>` : ""}
+      ${note(`Your tokens at Claude API list prices, model by model, cache reads and writes included. It's not what you paid: a subscription is a flat fee. The comparison is Anthropic's own number for Claude Code at companies: about ${usd(k.avgPerDay)} per developer per active day, and under ${usd(k.p90PerDay)} for 9 in 10 of them (${esc(k.source)}). Nobody publishes anything finer than that, so neither do we.${k.unpricedTokens ? ` ${compact(k.unpricedTokens)} tokens from models without a known price are left out.` : ""}`)}`) });
+}
+
+if (WD.units) {
+  const u = WD.units;
+  const lines = [
+    W.tokens.total && `<li><span>🍚</span><span>Every token as a grain of rice: <b>${fmt(u.riceTonnes)} ${plural(u.riceTonnes, "tonne")}</b> of rice.${u.whales >= 1 ? ` As heavy as ${u.whales} blue ${plural(u.whales, "whale")}.` : ""}</span></li>`,
+    u.walkKm && `<li><span>🚶</span><span>If you'd walked the whole time you were with Claude: <b>${fmt(u.walkKm)} km</b>.${u.earthPct >= 1 ? ` That's ${u.earthPct}% of the way around the Earth.` : ""}</span></li>`,
+    u.talkHours && `<li><span>🗣️</span><span>Everything Claude wrote you, read out loud: <b>${u.talkHours >= 48 ? fmt(u.talkHours / 24) + " days" : fmt(u.talkHours) + " hours"}</b> of nonstop talking.</span></li>`,
+    u.linesKm && `<li><span>📏</span><span>Every line Claude typed on a 10 cm strip of paper, end to end: <b>${fmt(u.linesKm)} km</b>.${u.marathons >= 1 ? ` That's ${u.marathons} ${plural(u.marathons, "marathon")}.` : ""}</span></li>`,
+    u.tweets && `<li><span>🐦</span><span>Your prompts as tweets: <b>${fmt(u.tweets)}</b>. A thread for the ages. 🧵 1/${fmt(u.tweets)}</span></li>`,
+  ].filter(Boolean);
+  let hero = "", rice = "";
+  if (W.tokens.total && u.riceTonnes > 0) {
+    const kg = u.riceTonnes < 1;
+    hero = `<div class="mega">${kg ? num(u.riceTonnes * 1000) : num(u.riceTonnes)}</div>
+      <p class="post">${kg ? "kilograms" : plural(u.riceTonnes, "tonne")} of rice.</p>
+      <p class="lede">One grain per token. ${u.riceTonnes >= 1 ? "That's a lot of risotto." : "A modest risotto."}</p>`;
+    let s = 7; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
+    for (let k = 0; k < 360; k++) {
+      const x = r(), hmax = Math.pow(Math.max(0, 1 - Math.pow((x - 0.5) / 0.5, 2)), 0.85);
+      rice += `<i style="left:${(x * 104 - 2).toFixed(1)}%;bottom:${(r() * hmax * 94 - 4).toFixed(1)}%;--r:${Math.floor(r() * 180)}deg"></i>`;
+    }
+  } else if (u.walkKm) {
+    hero = `<div class="mega">${num(u.walkKm)}</div><p class="post">kilometers.</p><p class="lede">If you'd walked the whole time you were with Claude.</p>`;
+  }
+  if (hero) add({ id: "units", bg: C.paper, fg: C.ink, ac: C.cobalt, cls: rice ? "top" : "", html: `
+    <div class="kicker">// in other units</div>
+    ${hero}
+    ${rice ? `<div class="deco rice" aria-hidden="true">${rice}</div>` : ""}`,
+    more: more(lines.length > 1 ? `${lines.length - 1} more comparisons` : "The math", "Your year, measured badly", `
+      <ul class="units">${lines.join("")}</ul>
+      ${note("Extremely scientific. Rice grain 25 mg, blue whale 150 t, walking 5 km/h, talking 150 words a minute, tweets 280 characters.")}`) });
+}
+
+if (W.models.length) {
+  const m = W.models;
+  const top = m.length > 5 ? m.slice(0, 4) : m;
+  const rest = m.slice(top.length);
+  const segs = [...top, ...(rest.length ? [{ name: `${rest.length} others`, share: Math.round(rest.reduce((a, x) => a + x.share, 0) * 10) / 10, other: true }] : [])];
+  const cols = [C.pink, C.paper, C.sky, C.sun, C.mint];
+  const col = (x, i) => (x.other ? "rgba(255,255,255,.3)" : cols[i]);
+  add({ id: "models", bg: C.plum, fg: C.paper, ac: C.pink, html: `
+    <div class="kicker">// the lineup</div>
+    <h2 class="display xl fit"><span class="ac">${esc(m[0].name)}</span></h2>
+    <p class="post">carried the team: ${m[0].share}% of replies.</p>
+    <div class="ribbon" role="img" aria-label="Share of replies by model">${segs.map((x, i) => `<i style="flex:${Math.max(x.share, 1)};background:${col(x, i)}"></i>`).join("")}</div>
+    <p class="key">${m.length} ${plural(m.length, "Claude")} answered you</p>
+    <ul class="mkey">${segs.map((x, i) => `<li><i style="background:${col(x, i)}"></i><span>${esc(x.name)}</span><span>${x.share}%</span></li>`).join("")}</ul>`,
+    more: rest.length ? more("All models", "The lineup", `<div class="bars">${m.map((x) => bar(esc(x.name), (100 * x.share) / m[0].share, `${x.share}%`)).join("")}</div>${note("Share of Claude's replies, by model.")}`) : null });
+}
+
+{
+  const tools = CW.tools, max = tools[0]?.count || 1;
+  const cmd = CW.commands[0], sub = CW.gitSubs[0];
+  add({ id: "tools", bg: C.lime, fg: C.ink, ac: C.ink, html: `
+    <div class="kicker">// claude's toolbelt</div>
+    <div class="mega">${num(CW.toolCalls, "compact")}</div>
+    <p class="post">tool calls.</p>
+    ${tools.length ? `<div class="bars big">${tools.slice(0, 3).map((t) => bar(esc(t.name), (100 * t.count) / max, compact(t.count), TOOL_NICK[t.name] || "")).join("")}</div>` : ""}`,
+    more: tools.length > 3 || cmd ? more("Full toolkit", "Claude's toolbelt", `
+      <div class="bars small">${tools.slice(0, 10).map((t) => bar(esc(t.name), (100 * t.count) / max, fmt(t.count), TOOL_NICK[t.name] || "")).join("")}</div>
+      ${cmd ? `<p class="lede">Favorite command: <code>${esc(cmd.name)}</code> ×${fmt(cmd.count)}.</p>` : ""}
+      ${sub ? `<p class="lede">Favorite move: <code>git ${esc(sub.name)}</code> ×${fmt(sub.count)}. ${GIT_QUIP[sub.name] || ""}</p>` : ""}
+      ${CW.cd ? note(`It also <code>cd</code>'d ${fmt(CW.cd)} times. Just wandering around.`) : ""}`) : null });
+}
+
+if (WD.danger) {
+  const d = WD.danger, rows = [];
+  const row = (n, label, quip) => { if (n > 0) rows.push(`<li><span>${label}<small>${quip}</small></span><b>${fmt(n)}</b></li>`); };
+  row(d.rmrf, "<code>rm -rf</code> and friends", "Deleting things. Forcefully.");
+  row(d.forcePush, "force pushes", "History is written by the force-pushers.");
+  row(d.resetHard, "<code>git reset --hard</code>", "It never happened.");
+  row(d.kill, "processes killed", "Rest in peace, node.exe.");
+  row(d.installs, "packages installed", "node_modules grows stronger.");
+  row(d.debugPrints, "print statements written", 'console.log("here 2")');
+  row(d.todos, "TODOs and FIXMEs left behind", "Future you's problem.");
+  row(d.sudo, "<code>sudo</code>", "Said the magic word.");
+  if (d.oddFiles.example) row(d.oddFiles.count, `files named like <code>${esc(d.oddFiles.example)}</code>`, "final_FINAL_v3_real.txt energy.");
+  // the hero is whichever destructive habit is most dramatic in this person's data
+  const pick = [[d.rmrf >= 10, d.rmrf, "<code>rm -rf</code> runs.", "Deleting things. Forcefully."], [d.forcePush >= 3, d.forcePush, "force pushes.", "History is written by the force-pushers."],
+    [d.kill >= 10, d.kill, "processes killed.", "Rest in peace, node.exe."], [d.resetHard >= 3, d.resetHard, "hard resets.", "It never happened."]].find((x) => x[0])
+    || [[0, d.rmrf, "<code>rm -rf</code> runs.", "Deleting things. Forcefully."], [0, d.forcePush, "force pushes.", "Bold."], [0, d.kill, "processes killed.", "Rest in peace."], [0, d.installs, "packages installed.", "node_modules grows stronger."], [0, d.debugPrints, "print statements.", 'console.log("here 2")']].sort((a, b) => (b[1] || 0) - (a[1] || 0))[0];
+  if (rows.length >= 3 && pick[1] > 0) add({ id: "danger", bg: C.sun, fg: C.ink, ac: C.ink, html: `
+    <div class="kicker">// the danger zone</div>
+    <div class="deco tape" style="top:19%;--rot:-8deg">${"CAUTION · ".repeat(16)}</div>
+    <div class="deco tape" style="bottom:19%;--rot:6deg">${"DO NOT CROSS · ".repeat(12)}</div>
+    <span class="stamp">Incident report</span>
+    <div class="mega">${num(pick[1])}</div>
+    <p class="lede"><b>${pick[2]}</b> ${pick[3]}</p>`,
+    more: more("Full incident report", "Incident report", `
+      <ul class="ledger">${rows.join("")}</ul>
+      ${d.port ? `<p class="lede">Favorite port: <code>localhost:${esc(d.port.port)}</code>, ×${fmt(d.port.count)}. Basically home.</p>` : ""}
+      ${note("Commands Claude ran and code it wrote for you. Nobody got hurt. Probably.")}`) });
+}
+
+if (W.code.linesTyped) {
+  const k = W.code, m = k.stackMeters;
+  const compare = m >= 330 ? "Taller than the Eiffel Tower." : m >= 11 ? `About ${Math.round(m / 5.5)} giraffes.` : m >= 5.5 ? "Taller than a giraffe." : m >= 1.8 ? "Taller than you, probably." : m >= 0.9 ? "Waist high." : "Knee high. Cute.";
+  const langs = k.languages.slice(0, 4), other = Math.max(0, 100 - langs.reduce((a, l) => a + l.share, 0));
+  const lc = [C.paper, C.sun, C.sky, C.ink];
+  const lmax = k.languages[0]?.lines || 1;
+  add({ id: "code", bg: C.tomato, fg: C.ink, ac: C.paper, html: `
+    <div class="kicker">// the code</div>
+    <p class="pre">Claude wrote</p>
+    <div class="mega">${num(k.linesTyped, "compact")}</div>
+    <p class="post">lines. Printed: a ${m} m stack. ${compare}</p>
+    ${langs.length ? `<div class="ream" role="img" aria-label="Lines by language">${langs.map((l, i) => `<i style="flex:${l.share};background:${lc[i]}"></i>`).join("")}${other > 1 ? `<i style="flex:${other};background:rgba(20,20,20,.3)"></i>` : ""}</div>
+    <ul class="lkey">${langs.map((l, i) => `<li><i style="background:${lc[i]}"></i>${esc(l.name)} ${Math.round(l.share)}%</li>`).join("")}</ul>` : ""}`,
+    more: more("Languages & files", "The code", `
+      <div class="bars small">${k.languages.slice(0, 8).map((l) => bar(esc(l.name), (100 * l.lines) / lmax, `${l.share}%`)).join("")}</div>
+      <ul class="equals">
+        <li><span>=</span><span>${fmt(k.pages)} printed pages.</span></li>
+        ${k.topFiles[0] ? `<li><span>=</span><span>Most-edited file: <code>${esc(k.topFiles[0].name)}</code>, ${fmt(k.topFiles[0].count)} edits. It's been through a lot.</span></li>` : ""}
+        <li><span>=</span><span>${fmt(k.filesCreated)} brand-new files.</span></li>
+      </ul>`) });
+}
+
+if (W.files && (W.files.created || W.files.folders)) {
+  // How much stuff your projects add up to (builds, packaged games and all), as the disks you'd need to carry it.
+  // Floppies until that gets silly, then CDs, DVDs and Blu-rays. Without folder sizes, it's just what Claude wrote.
+  const f = W.files, d = f.onDisk || { files: 0, bytes: 0 }, fo = f.folders;
+  const bytes = fo ? fo.bytes : f.bytes;
+  const MEDIA = [["floppy disk", "floppy disks", 1474560, "1.44 MB"], ["CD", "CDs", 700e6, "700 MB"], ["DVD", "DVDs", 4.7e9, "4.7 GB"], ["Blu-ray", "Blu-rays", 25e9, "25 GB"]];
+  const md = MEDIA.find((x) => bytes / x[2] <= 60) || MEDIA[3];
+  const n = Math.max(1, Math.ceil(bytes / md[2]));
+  const shown = Math.min(n, 60), fsz = shown <= 12 ? 44 : shown <= 30 ? 32 : 24;
+  const cols = [C.lime, C.pink, C.sun, C.sky, C.mint];
+  const disks = Array.from({ length: shown }, (_, i) => `<i style="--c:${cols[i % cols.length]}"></i>`).join("");
+  const KIND = { builds: "Builds & packaged games", deps: "Dependencies & caches", git: "Git history", models: "AI models & data", media: "Video, images, audio & 3D", yours: "Code & everything else" };
+  const kinds = fo ? Object.entries(fo.kinds).filter(([, b]) => b > 0).sort((a, b) => b[1] - a[1]) : [];
+  const tmax = f.types[0]?.bytes || 1;
+  const hero = fo ? `
+    <div class="mega">${num(fo.bytes, "bytes")}</div>
+    <p class="post">of project folders. ${fmt(fo.files)} ${plural(fo.files, "file")}.</p>` : `
+    <div class="mega">${num(f.created)}</div>
+    <p class="post">${plural(f.created, "file")} Claude made from scratch.</p>`;
+  const lede = fo && f.created ? `Claude made <b>${fmt(f.created)}</b> of the files itself, ${sizeLabel(f.bytes)} worth.` : `<b>${sizeLabel(f.bytes)}</b> of brand-new code and text.`;
+  add({ id: "files", bg: C.cobalt, fg: C.paper, ac: C.lime, html: `
+    <div class="kicker">// the files</div>
+    ${hero}
+    <div class="floppies${md[2] > 1474560 ? " cd" : ""}" style="--fs:${fsz}px" role="img" aria-label="${n} ${plural(n, md[0], md[1])}">${disks}</div>
+    <p class="key">each one = a ${md[3]} ${md[0]}${n > shown ? ` (showing ${shown} of ${fmt(n)})` : ""}</p>
+    <p class="lede">${lede}</p>
+    <span class="stamp verdict">${fmt(n)} ${plural(n, md[0], md[1])}</span>`,
+    more: more("What's in there", "The files", `
+      ${kinds.length ? `<h4>Your project folders</h4><div class="bars small">${kinds.map(([k, b]) => bar(KIND[k], (100 * b) / kinds[0][1], sizeLabel(b))).join("")}</div>
+      <div class="facts">
+        <div><span>project folders</span><b>${fmt(fo.folders)}</b><small>${fmt(fo.files)} files in all</small></div>
+        <div><span>biggest single file</span><b>${sizeLabel(fo.biggestFile)}</b><small>all in one file</small></div>
+      </div>` : ""}
+      ${f.created ? `<h4>What Claude made</h4>
+      <div class="facts">
+        <div><span>made from scratch</span><b>${fmt(f.created)}</b><small>${sizeLabel(f.bytes)} as Claude wrote them</small></div>
+        <div><span>still on this computer</span><b>${fmt(d.files)}</b><small>${sizeLabel(d.bytes)} now, edits and all</small></div>
+        <div><span>gone or elsewhere</span><b>${fmt(Math.max(0, f.created - d.files))}</b><small>deleted, moved, or made somewhere else</small></div>
+        <div><span>biggest in one go</span><b>${sizeLabel(f.biggest)}</b><small>one file, one write</small></div>
+      </div>
+      ${f.types.length ? `<div class="bars small">${f.types.map((t) => bar(esc(t.name), (100 * t.bytes) / tmax, sizeLabel(t.bytes))).join("")}</div>` : ""}` : ""}
+      ${note(`${fo ? `Project folders are counted the way a folder's Properties window would, as they are today, ${fo.folders} of them${fo.partial ? ". They're so big the count stopped early, so the real total is bigger" : ""}. ` : ""}Claude's own files are the ones it created with its Write tool. A file made in a cloud session or on another computer can't be found here, so it shows up as gone.`)}`) });
+}
+
+if (W.files && W.files.folders && W.files.folders.top && W.files.folders.top.length && W.files.folders.bottom && W.files.folders.bottom.length) {
+  // Size awards: the heaviest and lightest project folders, what they are, and what makes them that size.
+  const fo = W.files.folders, big = fo.top[0], smol = fo.bottom[0];
+  const KT = { media: "video, images, 3D and sound", models: "AI models and data", builds: "builds and packaged games", deps: "dependencies and caches", git: "git history", yours: "code and other files" };
+  const ktOf = (p, k) => (k === "yours" && p.mostlyOther ? (p.mostlyOther === "(none)" ? "files with no extension" : `${p.mostlyOther} files`) : KT[k]);
+  const extName = (x) => (x === "(none)" ? "files with no extension" : `${x} files`);
+  const named = (p, label) => (p.name ? esc(p.name) : label);
+  const Cap = (s) => s[0].toUpperCase() + s.slice(1);
+  const why = (p) => {
+    const ks = Object.entries(p.kinds).sort((a, b) => b[1] - a[1]).filter(([, b], i) => i === 0 || b >= p.bytes * 0.15).slice(0, 2);
+    const parts = ks.map(([k, b]) => `${sizeLabel(b)} of ${ktOf(p, k)}`);
+    if (p.big && p.big.bytes >= p.bytes * 0.1 && p.bytes >= 1e8) parts.push(`one ${sizeLabel(p.big.bytes)} ${p.big.ext === "(none)" ? "file" : p.big.ext + " file"}`);
+    return parts.length > 1 ? parts.slice(0, -1).join(", ") + " and " + parts.at(-1) + "." : parts[0] + ".";
+  };
+  const pageBytes = document.documentElement.outerHTML.length; // this page, roughly
+  const tiny = smol.ext[0] ? `Just ${fmt(smol.files)} ${plural(smol.files, "file")}, mostly ${extName(smol.ext[0][0])}.` : `Just ${fmt(smol.files)} ${plural(smol.files, "file")}.`;
+  const tinyQuip = smol.bytes < pageBytes ? " The page you're reading is bigger." : smol.bytes < 1474560 ? " Fits on a floppy." : "";
+  const ratio = big.bytes / Math.max(1, smol.bytes);
+  const rows = (list) => list.map((p) => bar(named(p, "a project"), (100 * p.bytes) / fo.top[0].bytes, sizeLabel(p.bytes), esc(p.type))).join("");
+  add({ id: "extremes", bg: C.sun, fg: C.ink, ac: C.ink, html: `
+    <div class="kicker">// heavyweights & featherweights</div>
+    <div class="award big"><span class="stamp">Biggest</span>
+      <b class="who fit" data-min="14">${named(big, "Your biggest project")}</b>
+      <div class="heft">${num(big.bytes, "bytes")}</div>
+      <p>${Cap(big.type)}. ${why(big)}</p></div>
+    <div class="award smol"><span class="stamp">Smollest</span>
+      <b class="who fit" data-min="14">${named(smol, "Your smallest project")}</b>
+      <div class="heft">${sizeLabel(smol.bytes)}</div>
+      <p>${Cap(smol.type)}. ${tiny}${tinyQuip}</p></div>
+    ${ratio >= 10 ? `<p class="lede">The big one is <b>${ratio >= 1e6 ? compact(ratio) : fmt(ratio)}×</b> heavier.</p>` : ""}`,
+    more: more("The full weigh-in", "Heavyweights & featherweights", `
+      <h4>Heaviest</h4><div class="bars small">${rows(fo.top)}</div>
+      <h4>Lightest</h4><div class="bars small">${fo.bottom.map((p) => bar(named(p, "a project"), 2, sizeLabel(p.bytes), esc(p.type))).join("")}</div>
+      ${note(`What each project is gets guessed from the files that give it away, like project.godot or package.json, or else its main language. Sizes count everything in the folder, the way its Properties window would.${fo.empty ? ` ${fmt(fo.empty)} project ${plural(fo.empty, "folder is", "folders are")} completely empty, so ${fo.empty === 1 ? "it doesn't" : "they don't"} count. Ghosts.` : ""}`)}`) });
+}
+
+if (W.git.commits) {
+  const g = W.git, v = g.topVerbs[0];
+  const dots = (xs, y, r) => xs.map((x) => `<circle cx="${x}" cy="${y}" r="${r}" fill="var(--bg)" stroke="currentColor" stroke-width="4"/>`).join("");
+  const branch = `<svg class="branch" viewBox="0 0 380 104" aria-hidden="true">
+      <path d="M6 82 H374" stroke="currentColor" stroke-width="5" fill="none"/>
+      <path d="M96 82 C136 82 132 26 176 26 H232 C276 26 272 82 312 82" stroke="var(--ac)" stroke-width="5" fill="none"/>
+      ${dots([22, 60, 96, 312, 350], 82, 7)}
+      <circle cx="176" cy="26" r="7" fill="var(--bg)" stroke="var(--ac)" stroke-width="4"/>
+      <circle cx="232" cy="26" r="7" fill="var(--bg)" stroke="var(--ac)" stroke-width="4"/>
+      <circle cx="204" cy="26" r="15" fill="var(--ac)"/>
+    </svg>`;
+  add({ id: "git", bg: C.ink, fg: C.paper, ac: C.mint, html: `
+    <div class="kicker">// shipped</div>
+    <div class="mega">${num(g.commits)}</div>
+    <p class="post">${plural(g.commits, "commit")}. ${compact(g.loc)} lines changed.</p>
+    ${branch}
+    ${g.lateNight ? `<p class="lede"><b class="ac">${fmt(g.lateNight)}</b> between midnight and 5 AM.</p>` : v ? `<p class="lede">Favorite first word: <b class="ac">"${esc(v.word)}"</b></p>` : ""}`,
+    more: more("Commit details", "Shipped", `
+      ${g.biggest && g.biggest.subject ? `<div class="quote"><span>biggest commit · ${esc(g.biggest.date)}</span>“${esc(g.biggest.subject)}”<small>${fmt(g.biggest.loc)} lines${g.biggest.project ? ` in ${esc(g.biggest.project)}` : ""}</small></div>`
+        : g.biggest ? `<p class="lede">Biggest commit: <b>${fmt(g.biggest.loc)} lines</b>, ${esc(g.biggest.date)}.</p>` : ""}
+      <div class="facts">
+        ${v ? `<div><span>favorite first word</span><b>"${esc(v.word)}"</b><small>${fmt(v.count)} commits</small></div>` : ""}
+        <div><span>after midnight</span><b>${fmt(g.lateNight)}</b><small>commits before 5am</small></div>
+      </div>
+      ${note(`${fmt(g.fromLogs)} found in your session logs, ${fmt(g.fromRepos)} more in ${W.meta.reposScanned} git ${plural(W.meta.reposScanned, "repo")}. Lockfiles and generated data don't count.`)}`) });
+}
+
+if (W.projects.count) {
+  const p = W.projects, th = p.theme;
+  const quip = p.count >= 20 ? "You don't finish projects. You collect them." : p.count >= 5 ? "A healthy little portfolio." : "Small but mighty.";
+  const names = th ? th.examples.slice(0, 4) : p.top.slice(0, 3).map((x) => x.name);
+  add({ id: "projects", bg: C.pink, fg: C.ink, ac: C.ink, html: `
+    <div class="kicker">// the projects</div>
+    <div class="mega">${num(p.count)}</div>
+    <p class="post">${plural(p.count, "project")}.${th ? ` ${fmt(th.count)} ${esc(th.count === 1 ? th.word : pluralWord(th.word))}.` : ""}</p>
+    <div class="folders" aria-hidden="true">${names.map((n, i) => `<div class="folder" style="--i:${i}"><span>${esc(n)}</span>${th ? `<b class="stamp">${esc(th.word.toUpperCase())}</b>` : ""}</div>`).join("")}</div>
+    ${th ? "" : `<p class="lede">${quip}</p>`}`,
+    more: more("Top projects", "The projects", `
+      <ol class="toplist">${p.top.map((x) => `<li><div><b>${esc(x.name)}</b><span>${fmt(x.prompts)} prompts · ${fmt(x.commits)} commits${x.hours ? ` · ${fmt(x.hours)} h` : ""}</span></div></li>`).join("")}</ol>
+      ${th ? `<p class="lede">Recurring theme: <b>${esc(th.word.toUpperCase())}</b> ×${th.count}. ${esc(th.examples.join(" · "))}</p>` : ""}
+      ${note(quip)}`) });
+
+  if (p.births.length >= 4) {
+    const months = Array.from({ length: 12 }, () => []);
+    for (const b of p.births) months[b.month].push(b.name);
+    const firstM = p.births[0].month;
+    const names3 = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    const nowM = new Date().getFullYear() === W.meta.year ? new Date().getMonth() : 11;
+    const range = []; for (let m = firstM; m <= nowM; m++) range.push(m);
+    const maxC = Math.max(...range.map((m) => months[m].length), 1);
+    const best = range.filter((m) => months[m].length === maxC);
+    const ds = Math.max(6, Math.min(16, Math.floor(210 / maxC) - 3));
+    const plot = range.map((m) => `<div class="${months[m].length === maxC ? "hi" : ""}"><span class="dots">${"<i></i>".repeat(months[m].length)}</span><span class="m">${names3[m][0]}</span></div>`).join("");
+    const label = best.length === 1 ? `<b>${names3[best[0]]}</b>: ${maxC} new ${plural(maxC, "project")}. Chaos.` : best.length === 2 ? `<b>${names3[best[0]]} & ${names3[best[1]]}</b>: ${maxC} each.` : `Busiest months tied at ${maxC}.`;
+    const timeline = range.map((m) => `<div><span class="m">${names3[m]}</span><span class="names">${months[m].length ? months[m].map(esc).join(", ") : "<span style='opacity:.5'>nothing new. resting.</span>"}</span></div>`).join("");
+    const span = (Date.now() - W.meta.firstDay) / 864e5;
+    add({ id: "births", bg: C.paper, fg: C.ink, ac: C.clay, html: `
+      <div class="kicker">// project births</div>
+      <h2 class="display xl">A new project every <span class="ac">${Math.max(1, Math.round(span / p.births.length))}</span>&nbsp;days.</h2>
+      <div class="dotplot" style="--ds:${ds}px" role="img" aria-label="New projects per month">${plot}</div>
+      <p class="lede">${label}</p>`,
+      more: more("Every project", "Project births", `<div class="timeline">${timeline}</div>${note(`First one this year: <b>${esc(p.births[0].name)}</b>, ${esc(p.births[0].date)}.`)}`) });
+  }
+}
+
+{
+  const items = [];
+  const it = (n, big, label, quip) => { if (n > 0) items.push(`<div><b>${big}</b><span>${label}</span><small>${quip}</small></div>`); };
+  const sp = Y.shortTop[0], manners = Y.please + Y.thanks;
+  it(Y.interrupts, fmt(Y.interrupts), "times you cut Claude off", "Rude. Effective.");
+  it(Y.swears, fmt(Y.swears), `swears${Y.swearTop ? ` (fave: ${censor(Y.swearTop)})` : ""}`, "Claude has heard things.");
+  it(Y.caps, fmt(Y.caps), "ALL-CAPS PROMPTS", "Claude heard you the first time.");
+  it(Y.images, fmt(Y.images), "screenshots pasted", "Worth a thousand tokens each.");
+  it(Y.frustrated, fmt(Y.frustrated), `"still not working" moments`, "We've all been there.");
+  it(Y.bangs, fmt(Y.bangs), "exclamation marks!!!", "So much enthusiasm!!");
+  it(Y.questions, fmt(Y.questions), "questions asked", "Curious little guy.");
+  it(Y.lol, fmt(Y.lol), "lols and hahas", "At least you had fun.");
+  it(Y.avgLength, fmt(Y.avgLength), "characters per prompt", Y.avgLength < 120 ? "A person of few words." : "You write essays. Claude reads them.");
+  if (Y.shortTop[1]) it(Y.shortTop[1].count, `"${esc(trunc(Y.shortTop[1].text, 14))}" ×${fmt(Y.shortTop[1].count)}`, "runner-up catchphrase", "So close.");
+  const words = Y.topWords.length ? `<h4>Your most-used words</h4><div class="chips2">${Y.topWords.map((w) => `<span>${esc(w.word)} <small>×${fmt(w.count)}</small></span>`).join("")}</div>` : "";
+  const duo = manners ? `<div class="duo"><div><b>${fmt(Y.please)}</b><span>${plural(Y.please, "please", "pleases")}</span></div><div><b>${fmt(Y.thanks)}</b><span>${plural(Y.thanks, "thank-you")}</span></div></div>
+    <p class="lede">${manners > 200 ? "When the robots rise up, you're safe." : "Manners: present."}</p>` : "";
+  const hero = sp ? `<p class="pre">Your catchphrase</p><div class="sticker huge fit">"${esc(trunc(sp.text, 24))}"</div><span class="stamp big">×${fmt(sp.count)}</span>${duo}`
+    : manners ? `<p class="pre">Your manners</p>${duo}` : items.length ? `<p class="pre">How you talk to Claude</p><div class="grid8">${items.slice(0, 4).join("")}</div>` : "";
+  if (hero) add({ id: "you", bg: C.sky, fg: C.ink, ac: C.ink, html: `
+    <div class="kicker">// you, as a prompter</div>
+    ${hero}`,
+    more: items.length || words ? more("All my habits", "How you talk to Claude", `${items.length ? `<div class="grid8">${items.join("")}</div>` : ""}${words}`) : null });
+}
+
+if (WD.unfiltered) {
+  const u = WD.unfiltered, items = [];
+  const it = (cond, big, label, quip) => { if (cond) items.push(`<div><b>${big}</b><span>${label}</span><small>${quip}</small></div>`); };
+  it(u.nickname, u.nickname && `"${esc(u.nickname.word)}" ×${fmt(u.nickname.count)}`, "what you call Claude", "Claude is honored.");
+  it(u.why, fmt(u.why), 'prompts starting with "why"', "Claude also wonders why.");
+  it(u.tired, fmt(u.tired), `${plural(u.tired, "time")} you said you were tired`, "Then kept going.");
+  it(u.food, u.food && `${esc(u.food.word)} ×${fmt(u.food.count)}`, "most-mentioned food", u.food && u.food.total > u.food.count ? `${fmt(u.food.total)} food mentions in all. Go eat.` : "Fuel.");
+  it(u.love + u.hate, `${fmt(u.love)} / ${fmt(u.hate)}`, '"love it" / "hate it"', u.love >= u.hate ? "Mostly love. Aww." : "Mostly hate. Oof.");
+  it(u.stretched, u.stretched && `"${esc(u.stretched.word)}"`, "your most stretched-out word", u.stretched && `×${fmt(u.stretched.count)}. Feelings, extended.`);
+  it(u.replyMedian, u.replyMedian, "your usual reply time", "From Claude finishing to you answering.");
+  it(u.longestBreak, u.longestBreak && `${u.longestBreak.days} ${plural(u.longestBreak.days, "day")}`, "longest break from Claude", u.longestBreak && `${esc(u.longestBreak.from)} – ${esc(u.longestBreak.to)}. Touched grass.`);
+  it(u.saidClaude, fmt(u.saidClaude), `${plural(u.saidClaude, "time")} you typed "Claude"`, "It knows its name.");
+  it(u.longestWord, u.longestWord && esc(u.longestWord), "longest word you typed", "Gesundheit.");
+  let hero = "";
+  if (u.onRead) {
+    hero = `<p class="pre">Longest you left Claude on read</p>
+      <div class="chat">
+        <div class="bubble them">Claude replied.</div>
+        <div class="silence"><b class="fit">${esc(u.onRead.label)}</b><span>${esc(u.onRead.date)} · silence</span></div>
+        <div class="bubble me" style="background:var(--paper);color:var(--ink)">You came back.</div>
+      </div>
+      <p class="lede">${u.replyMedian ? `You usually reply in <b>${esc(u.replyMedian)}</b>. ` : ""}It waited. It always waits.</p>`;
+  } else if (u.nickname) {
+    hero = `<p class="pre">What you call Claude</p><div class="sticker huge fit">"${esc(u.nickname.word)}"</div><span class="stamp big">×${fmt(u.nickname.count)}</span><p class="lede">Claude is honored.</p>`;
+  }
+  if (hero || items.length >= 4) add({ id: "unfiltered", bg: C.pink, fg: C.ink, ac: C.ink, html: `
+    <div class="kicker">// unfiltered you</div>
+    ${hero || `<p class="pre">Things we noticed</p><div class="grid8">${items.slice(0, 4).join("")}</div>`}`,
+    more: items.length ? more("Things we noticed", "Unfiltered you", `<div class="grid8">${items.join("")}</div>`) : null });
+}
+
+{
+  const cl = W.claude;
+  const phrase = cl.absRight >= 25 ? ["You're absolutely right", cl.absRight, "It meant it every time.*"]
+    : cl.letMe >= 25 ? ["Let me…", cl.letMe, "It let itself. Every time."]
+    : cl.youreRight ? ["You're right", cl.youreRight, "It meant it every time.*"] : null;
+  const said = phrase ? `“${phrase[0]}${phrase[0].endsWith("…") ? "" : "!"}”` : "";
+  const extra = [
+    phrase && phrase[0] !== "Let me…" && cl.letMe ? `<li><span>·</span><span>"Let me…" ×${fmt(cl.letMe)}</span></li>` : "",
+    phrase && phrase[0] === "Let me…" ? `<li><span>·</span><span>Said "You're absolutely right" only ${fmt(cl.absRight)} ${plural(cl.absRight, "time")}. ${cl.absRight < 10 ? "You must be wrong a lot." : "Rationed."}</span></li>` : "",
+    cl.perfect ? `<li><span>·</span><span>Opened a reply with "Perfect!" ×${fmt(cl.perfect)}</span></li>` : "",
+    cl.apologies ? `<li><span>·</span><span>Apologized ×${fmt(cl.apologies)}</span></li>` : "",
+    CW.compactions ? `<li><span>·</span><span>Brain got full and had to summarize itself ×${fmt(CW.compactions)}</span></li>` : "",
+    CW.errorPct ? `<li><span>·</span><span>${CW.errorPct}% of its tool calls failed. It kept going anyway.</span></li>` : "",
+    CW.subagents ? `<li><span>·</span><span>Hired ${fmt(CW.subagents)} sub-agents to help</span></li>` : "",
+  ].join("");
+  add({ id: "tics", bg: C.plum, fg: C.paper, ac: C.pink, html: `
+    <div class="kicker">// claude's catchphrases</div>
+    ${phrase ? `<p class="pre">Claude said</p>
+      <div class="slips"><div class="slip">${said}</div></div>
+      <div class="mega mid">${num(phrase[1])}</div>
+      <p class="post">${plural(phrase[1], "time")}. ${phrase[2]}</p>`
+      : `<h2 class="display xl">Claude never once said you were absolutely right.</h2><p class="post">Respect. Or concern.</p>`}
+    ${phrase && phrase[2].endsWith("*") ? `<p class="fine">*probably</p>` : ""}`,
+    more: extra ? more("Other tics", "Claude's catchphrases", `<ul class="equals">${extra}</ul>`) : null });
+}
+
+if (WD.lastWords && (WD.lastWords.shouldWork || WD.lastWords.foundIt)) {
+  const l = WD.lastWords, sw = l.shouldWork >= 5;
+  const head = sw ? ["This should work now.", l.shouldWork] : ["Found it!", l.foundIt];
+  const duel = sw && Y.frustrated;
+  const extra = [
+    sw && l.foundIt ? `<li><span>·</span><span>"Found it!" ×${fmt(l.foundIt)}. Detective mode.</span></li>` : "",
+    l.actually ? `<li><span>·</span><span>Started a sentence with "Actually," ×${fmt(l.actually)}. Changed its mind a lot.</span></li>` : "",
+    l.claudeBangs ? `<li><span>·</span><span>Exclamation marks: Claude ${fmt(l.claudeBangs)}, you ${fmt(l.yourBangs)}. ${l.claudeBangs > l.yourBangs ? "It's more excited than you!" : "You're more excited than it!"}</span></li>` : "",
+    l.emoji ? `<li><span>·</span><span>Its favorite emoji: ${esc(l.emoji.char)} ×${fmt(l.emoji.count)}</span></li>` : "",
+    l.hmm ? `<li><span>·</span><span>"Hmm" ×${fmt(l.hmm)}. Pondering.</span></li>` : "",
+  ].join("");
+  add({ id: "lastwords", bg: C.cobalt, fg: C.paper, ac: C.lime, html: `
+    <div class="kicker">// famous last words</div>
+    <div class="bubble them big"><span class="who">Claude</span>“${head[0]}”<b>×${fmt(head[1])}</b></div>
+    ${duel ? `<div class="bubble me big"><span class="who">You</span>“still not working”<b>×${fmt(Y.frustrated)}</b></div>` : ""}
+    <p class="lede">${duel ? "Do the math." : sw ? "Narrator: it did not." : "Detective mode."}</p>
+    ${duel ? `<p class="key">totals for the year, not matched replies</p>` : ""}`,
+    more: extra ? more("More last words", "Famous last words", `<ul class="equals">${extra}</ul>`) : null });
+}
+
+if (WD.records) {
+  const r = WD.records, d = WD.danger || {}, rows = [];
+  const row = (cond, icon, big, label) => { if (cond) rows.push(`<li><span>${icon}</span><div><b>${big}</b><span>${label}</span></div></li>`); };
+  row(r.unsupervised, "🏃", r.unsupervised && `${fmt(r.unsupervised.n)} tool calls in a row`, r.unsupervised && `without a word from you, ${esc(r.unsupervised.date)}. Unsupervised.`);
+  row(r.longestReply, "📜", r.longestReply && `${fmt(r.longestReply.words)} words`, r.longestReply && `its longest single reply, ${esc(r.longestReply.date)}. Did you read it all?`);
+  row(r.longestThink, "🤔", r.longestThink?.label, r.longestThink && `its longest think, ${esc(r.longestThink.date)}`);
+  row(r.longestWrite, "📄", r.longestWrite && `${fmt(r.longestWrite.lines)} lines`, r.longestWrite && (r.longestWrite.file ? `biggest file written in one go: <code>${esc(r.longestWrite.file)}</code>` : "biggest file written in one go"));
+  row(r.screenshots, "📸", `${fmt(r.screenshots)} screenshots`, "taken to look at your apps and pages");
+  row(r.quizzes, "🙋", `${fmt(r.quizzes)} pop ${plural(r.quizzes, "quiz", "quizzes")}`, "multiple-choice questions it asked you");
+  row(d.domains?.[0], "🌐", d.domains?.[0] && esc(d.domains[0].domain), d.domains?.[0] && `its most-visited website, ×${fmt(d.domains[0].count)}`);
+  const q = d.searches?.length ? d.searches[Math.floor(Math.random() * d.searches.length)] : null;
+  let hero = "";
+  if (r.unsupervised) {
+    const n = r.unsupervised.n, groups = Math.min(12, Math.floor(n / 5)), rem = n <= 60 ? n % 5 : 0;
+    const tally = "<i></i>".repeat(groups) + (rem ? `<i class="p" style="--n:${rem}"></i>` : "") + (n > 60 ? `<span>+${fmt(n - 60)}</span>` : "");
+    hero = `<p class="pre">Claude's personal best</p><div class="mega">${num(n)}</div><p class="post">tool calls in a row.</p>
+      <div class="tally" aria-hidden="true">${tally}</div>
+      <p class="lede"><b>${esc(r.unsupervised.date)}</b>, without a word from you. Unsupervised.</p>`;
+  } else if (r.longestReply) {
+    hero = `<p class="pre">Claude's personal best</p><div class="mega">${num(r.longestReply.words)}</div><p class="post">words in one reply.</p><p class="lede">${esc(r.longestReply.date)}. Did you read it all?</p>`;
+  }
+  if (hero && rows.length >= 2) add({ id: "records", bg: C.lime, fg: C.ink, ac: C.ink, html: `
+    <div class="kicker">// claude's personal bests</div>
+    ${hero}`,
+    more: more("All personal bests", "Personal records", `<ul class="records">${rows.join("")}</ul>${q ? `<div class="quote"><span>one thing Claude looked up for you</span>“${esc(q)}”</div>` : ""}`) });
+}
+
+{
+  const a = W.archetype;
+  const look = { night_owl: [C.night, C.paper, C.sun], early_bird: [C.sun, C.ink, C.tomato], middle_manager: [C.paper, C.ink, C.cobalt], mad_scientist: [C.lime, C.ink, C.plum], commit_goblin: [C.mint, C.ink, C.ink], yes_chef: [C.paper, C.ink, C.tomato], potty_mouth: [C.pink, C.ink, C.ink], royalty: [C.plum, C.paper, C.sun], marathoner: [C.tomato, C.ink, C.paper], speedrunner: [C.cobalt, C.paper, C.lime], exterminator: [C.mint, C.ink, C.ink], streak_freak: [C.tomato, C.ink, C.sun], weekend_warrior: [C.sky, C.ink, C.ink], token_furnace: [C.ink, C.paper, C.tomato], chaos_gremlin: [C.ink, C.sun, C.tomato], vibe_coder: [C.clay, C.ink, C.paper] }[a.id] || [C.clay, C.ink, C.paper];
+  W._look = look;
+  add({ id: "archetype", bg: look[0], fg: look[1], ac: look[2], html: `
+    <div class="kicker">// your claude personality</div>
+    <p class="pre">You are a…</p>
+    <div class="arch-emoji" aria-hidden="true">${a.emoji}</div>
+    <h1 class="display xxl ac fit">${esc(a.name)}</h1>
+    <p class="post">${esc(a.line)}</p>
+    ${W.badges.length ? `<div class="badges"><span style="font-weight:700">also:</span>${W.badges.map((b) => `<span class="sticker">${b.emoji} ${esc(b.name)}</span>`).join("")}</div>` : ""}
+    ${a.id === "night_owl" ? deco("moon", "top:44px;right:30px;width:120px;height:120px;box-shadow:-24px 14px 0 0 var(--sun)") + stars(22) : ""}` });
+}
+
+// ---------- share card ----------
+const opts = { layout: "simple", theme: !!W.projects.theme, words: true, weird: true };
+{
+  const m = W.meta;
+  const retention = m.logsTrimmed
+    ? ` Claude Code deletes session logs ${m.cleanupDays} days after a session goes quiet, so older months were rebuilt from git and file traces${m.traceDays ? ` (${m.traceDays} days)` : ""}. Set <code>"cleanupPeriodDays": 99999</code> in your Claude Code settings so next year's is complete.`
+    : "";
+  add({ id: "share", bg: C.ink, fg: C.paper, ac: C.lime, ownMore: true, html: `
+    <div class="kicker">// share it</div>
+    <div class="share-wrap tap">
+      <canvas id="share" width="1080" height="1350" aria-hidden="true"></canvas><div class="share-frame"><img id="shareimg" alt="Your shareable Claude Wrapped image"></div>
+      <div class="actions"><button id="dl">Save image</button><button id="cp" class="ghost">Copy</button></div>
+      <div class="actions2"><button id="custom">Customize</button>${W.meta.share ? "" : `<button id="privacy">Share page & video</button>`}<button id="again" aria-label="Replay from the start">↺ Replay</button></div>
+    </div>`,
+    more: more("Customize", "Your image", () => `
+      <div class="seg" role="radiogroup" aria-label="Layout">
+        <label><input type="radio" name="layout" value="simple" data-opt="layout" ${opts.layout === "simple" ? "checked" : ""}><span>Simple</span></label>
+        <label><input type="radio" name="layout" value="full" data-opt="layout" ${opts.layout === "full" ? "checked" : ""}><span>All stats</span></label>
+      </div>
+      <div class="opts">
+        <label><input type="checkbox" data-opt="weird" ${opts.weird ? "checked" : ""}> add a weird fact</label>
+        <label><input type="checkbox" data-opt="words" ${opts.words ? "checked" : ""} ${Y.shortTop[0] && shown("you") ? "" : "disabled"}> show my catchphrase${Y.shortTop[0] && !shown("you") ? " <small>(tick “You, as a prompter” in the privacy check)</small>" : ""}</label>
+        <label><input type="checkbox" data-opt="theme" ${opts.theme ? "checked" : ""} ${W.projects.theme && shown("projects") ? "" : "disabled"}> show my project theme${W.projects.theme && !shown("projects") ? " <small>(tick “The projects” in the privacy check)</small>" : ""}</label>
+      </div>
+      <h4>About your data</h4>
+      ${W.meta.share ? note("This is a share copy. Its owner chose what to leave out, and those parts aren't in this file at all.")
+        : note(`Made on your computer from your local Claude Code history. Nothing was uploaded.${retention}`)}`) });
+}
+
+// ---------- privacy check: choose what a share copy leaves out ----------
+// personal cards start unticked: nothing with your words or project names is shared unless you tick it
+const hideSet = new Set(W.meta.share ? [] : PERSONAL_CARDS.filter((id) => cards.some((k) => k.id === id)));
+let hideName = false;
+const shown = (id) => !hideSet.has(id) && !HIDDEN.has(id); // ticked here, and not left out of this copy by its owner
+const auditSum = () => `Friends will see ${cards.length - hideSet.size} of ${cards.length} cards${hideName ? ", without your name" : ""}. A video of them runs about ${videoSeconds()} seconds.`;
+let videoJob = null; // { stop: AbortController, pct }
+const videoLabel = () => (videoJob ? `Stop video (${videoJob.pct}%)` : "Make a video");
+const PRIVACY_SHEET = more("Share page & video", "Before you share", () => `
+  <p class="lede">Tick what friends can see. Cards with your own words or project names start unticked. Unticked cards are left out of the copy, the image and the video, and so are any names or words on them.</p>
+  <ul class="audit">
+    ${W.meta.name ? `<li><label><input type="checkbox" data-keep="name" ${hideName ? "" : "checked"}><span><b>Your name</b><small>on the first card and the image</small></span></label></li>` : ""}
+    ${SHARE_CARDS.filter((c) => cards.some((k) => k.id === c.id)).map((c) => `<li><label><input type="checkbox" data-keep="${c.id}" ${hideSet.has(c.id) ? "" : "checked"}><span><b>${esc(c.title)}</b><small>${esc(c.shows)}</small></span>${c.personal ? "<em>personal</em>" : ""}</label></li>`).join("")}
+  </ul>
+  <h4>Always left out</h4>
+  ${note(ALWAYS_LEFT_OUT)}
+  <div class="actions"><button id="savecopy">Save share copy</button><button id="makevideo" class="ghost">${videoLabel()}</button></div>
+  <p class="note" id="auditsum" aria-live="polite">${auditSum()}</p>
+  ${note("The copy is a single web page. Send it like a photo; it opens in any browser. The video is an upright MP4 for stories, made in this browser from the same ticked cards.")}`);
+// the page as it arrived, with its data swapped for the cleaned-up version
+function shareCopyHtml() {
+  const doc = PRISTINE.cloneNode(true);
+  doc.querySelectorAll("script:not([data-cw]):not(#wrapped-data)").forEach((x) => x.remove());
+  doc.querySelector("#wrapped-data").textContent = JSON.stringify(redact(W, { hide: [...hideSet], hideName })).replace(/</g, "\\u003c");
+  return "<!DOCTYPE html>\n" + doc.outerHTML;
+}
+
+// ---------- video: the share copy, played card by card on a steady clock, saved as an MP4 ----------
+// Everything happens in this browser: the share copy (so only ticked cards are in it) plays in a hidden
+// frame whose clock we move by hand, each frame is drawn onto a canvas, and the browser's own H.264
+// encoder makes the video. Nothing is uploaded.
+const VIDEO = { w: 1080, h: 1920, vw: 432, vh: 768, fps: 30 };
+const holdFor = (id, k) => (k === 0 ? 2.2 : id === "share" ? 3.2 : 2.6); // seconds each card stays up
+// Runs inside the hidden frame before the page does: time only moves when we say so.
+const CLOCK_SRC = `(() => {
+  let now = 0, rid = 0, tid = 0;
+  const raf = new Map(), timers = new Map(), seen = new WeakMap();
+  performance.now = () => now;
+  window.requestAnimationFrame = (cb) => (raf.set(++rid, cb), rid);
+  window.cancelAnimationFrame = (id) => raf.delete(id);
+  window.setTimeout = (cb, ms, ...a) => (timers.set(++tid, { at: now + (+ms || 0), cb, a }), tid);
+  window.clearTimeout = (id) => timers.delete(id);
+  document.documentElement.classList.add("video");
+  window.__clock = {
+    sync() { for (const a of document.getAnimations()) { if (!seen.has(a)) seen.set(a, now); a.pause(); a.currentTime = now - seen.get(a); } },
+    advance(ms) {
+      const end = now + ms;
+      for (;;) {
+        let next = null;
+        for (const [id, t] of timers) if (t.at <= end && (!next || t.at < next.t.at)) next = { id, t };
+        if (!next) break;
+        timers.delete(next.id); now = Math.max(now, next.t.at);
+        if (typeof next.t.cb === "function") next.t.cb(...next.t.a);
+      }
+      now = end;
+      const cbs = [...raf.values()]; raf.clear();
+      for (const cb of cbs) cb(now);
+      this.sync();
+    },
+  };
+})();`;
+const videoCards = () => cards.filter((c) => !hideSet.has(c.id));
+const videoSeconds = () => Math.round(videoCards().reduce((a, c, k) => a + holdFor(c.id, k), 0));
+
+class VideoError extends Error {}
+async function pickCodec() {
+  if (typeof VideoEncoder === "undefined" || typeof VideoFrame === "undefined") return null;
+  for (const codec of ["avc1.640028", "avc1.4d0028", "avc1.42e028"]) {
+    try { if ((await VideoEncoder.isConfigSupported({ codec, width: VIDEO.w, height: VIDEO.h, bitrate: 8e6, framerate: VIDEO.fps, avc: { format: "avc" } })).supported) return codec; } catch {}
+  }
+  return null;
+}
+
+// One frame: copy what's on screen in the hidden frame, with every moving part frozen where it is right now,
+// into an SVG picture, and draw that onto the canvas.
+async function drawVideoFrame(doc, css, ctx) {
+  const win = doc.defaultView, frameEl = doc.getElementById("frame");
+  const moving = new Map();
+  for (const a of doc.getAnimations()) {
+    const el = a.effect && a.effect.target;
+    if (!el || a.effect.pseudoElement) continue;
+    const props = moving.get(el) || new Set();
+    for (const kf of a.effect.getKeyframes()) for (const p of Object.keys(kf)) if (!/^(offset|computedOffset|easing|composite)$/.test(p)) props.add(p.replace(/[A-Z]/g, (m) => "-" + m.toLowerCase()));
+    moving.set(el, props);
+  }
+  const still = "animation:none!important;transition:none!important;";
+  const clone = frameEl.cloneNode(false);
+  clone.setAttribute("style", (frameEl.getAttribute("style") || "") + ";" + still);
+  const box = doc.getElementById("cards").cloneNode(false);
+  const pairs = [[doc.getElementById("progress"), clone]];
+  clone.append(box);
+  for (const card of doc.querySelectorAll("#cards > .card.active, #cards > .card.leaving")) pairs.push([card, box]);
+  for (const [src, parent] of pairs) {
+    const copy = src.cloneNode(true);
+    if (parent === clone) clone.insertBefore(copy, box); else parent.append(copy);
+    const a = [src, ...src.querySelectorAll("*")], b = [copy, ...copy.querySelectorAll("*")];
+    for (let i = 0; i < a.length; i++) {
+      let st = still;
+      const props = moving.get(a[i]);
+      if (props) { const cs = win.getComputedStyle(a[i]); for (const p of props) st += `${p}:${cs.getPropertyValue(p)}!important;`; }
+      b[i].setAttribute("style", (b[i].getAttribute("style") || "") + ";" + st);
+    }
+  }
+  clone.querySelectorAll(".hint, .actions, .actions2, canvas").forEach((e) => e.remove());
+  const xhtml = new XMLSerializer().serializeToString(clone);
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${VIDEO.vw}" height="${VIDEO.vh}"><foreignObject width="100%" height="100%"><div xmlns="http://www.w3.org/1999/xhtml" class="vwrap"><style><![CDATA[${css}]]></style>${xhtml}</div></foreignObject></svg>`;
+  const img = new Image();
+  img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+  await img.decode();
+  ctx.drawImage(img, 0, 0, VIDEO.w, VIDEO.h);
+}
+
+// A minimal MP4 (one H.264 track, moov first so it plays while loading).
+function mp4Parts(chunks, avcC, { w, h, fps }) {
+  const u32 = (n) => [(n >>> 24) & 255, (n >>> 16) & 255, (n >>> 8) & 255, n & 255];
+  const u16 = (n) => [(n >>> 8) & 255, n & 255];
+  const str = (s) => [...s].map((c) => c.charCodeAt(0));
+  const box = (type, ...parts) => { const body = parts.flat(Infinity); return [...u32(body.length + 8), ...str(type), ...body]; };
+  const full = (type, v, flags, ...parts) => box(type, v, u32(flags).slice(1), ...parts);
+  const scale = fps * 1000, delta = 1000, N = chunks.length, dur = N * delta;
+  const matrix = [u32(0x10000), u32(0), u32(0), u32(0), u32(0x10000), u32(0), u32(0), u32(0), u32(0x40000000)];
+  const pts = chunks.map((c) => Math.round((c.ts * scale) / 1e6));
+  const offs = pts.map((p, i) => p - i * delta);
+  const shift = Math.min(0, ...offs);
+  const ctts = offs.some((o) => o !== offs[0]) ? full("ctts", 1, 0, u32(N), offs.map((o) => [u32(1), u32((o - shift) >>> 0)])) : [];
+  const keys = chunks.map((c, i) => (c.key ? i + 1 : 0)).filter(Boolean);
+  const avc1 = box("avc1", Array(6).fill(0), u16(1), u16(0), u16(0), Array(12).fill(0), u16(w), u16(h), u32(0x480000), u32(0x480000), u32(0), u16(1), Array(32).fill(0), u16(0x18), u16(0xffff), box("avcC", [...avcC]));
+  const stbl = (off) => box("stbl", full("stsd", 0, 0, u32(1), avc1), full("stts", 0, 0, u32(1), u32(N), u32(delta)), ctts,
+    full("stss", 0, 0, u32(keys.length), keys.map(u32)), full("stsc", 0, 0, u32(1), u32(1), u32(N), u32(1)),
+    full("stsz", 0, 0, u32(0), u32(N), chunks.map((c) => u32(c.data.length))), full("stco", 0, 0, u32(1), u32(off)));
+  const moov = (off) => box("moov",
+    full("mvhd", 0, 0, u32(0), u32(0), u32(scale), u32(dur), u32(0x10000), u16(0x100), u16(0), u32(0), u32(0), matrix, Array(24).fill(0), u32(2)),
+    box("trak",
+      full("tkhd", 0, 3, u32(0), u32(0), u32(1), u32(0), u32(dur), u32(0), u32(0), u16(0), u16(0), u16(0), u16(0), matrix, u32(w * 65536), u32(h * 65536)),
+      box("mdia",
+        full("mdhd", 0, 0, u32(0), u32(0), u32(scale), u32(dur), u16(0x55c4), u16(0)),
+        full("hdlr", 0, 0, u32(0), str("vide"), u32(0), u32(0), u32(0), str("VideoHandler"), 0),
+        box("minf", full("vmhd", 0, 1, u16(0), u16(0), u16(0), u16(0)), box("dinf", full("dref", 0, 0, u32(1), full("url ", 0, 1))), stbl(off)))));
+  const ftyp = box("ftyp", str("isom"), u32(0x200), str("isom"), str("iso2"), str("avc1"), str("mp41"));
+  const head = new Uint8Array([...ftyp, ...moov(ftyp.length + moov(0).length + 8)]);
+  const size = chunks.reduce((a, c) => a + c.data.length, 0) + 8;
+  return [head, new Uint8Array([...u32(size), ...str("mdat")]), ...chunks.map((c) => c.data)];
+}
+
+async function makeVideo(onProgress, signal) {
+  const codec = await pickCodec();
+  if (!codec) throw new VideoError("This browser can't make videos. Try Chrome, Edge or Firefox on a computer.");
+  const html = shareCopyHtml().replace(/<head[^>]*>/i, (m) => `${m}<script>${CLOCK_SRC}<\/script>`);
+  const fr = document.createElement("iframe");
+  fr.setAttribute("aria-hidden", "true"); fr.tabIndex = -1;
+  fr.style.cssText = `position:fixed;left:${-VIDEO.vw - 200}px;top:0;width:${VIDEO.vw}px;height:${VIDEO.vh}px;border:0;pointer-events:none;`;
+  document.body.append(fr);
+  try {
+    await new Promise((ok) => { fr.onload = ok; fr.srcdoc = html; });
+    const win = fr.contentWindow, doc = fr.contentDocument, api = win && win.__cwVideo, clock = win && win.__clock;
+    if (!api || !clock) throw new VideoError("Couldn't start the video here. Try it on a computer.");
+    const css = [...doc.querySelectorAll("style")].map((s) => s.textContent).join("\n") +
+      `\n.vwrap{position:relative;width:${VIDEO.vw}px;height:${VIDEO.vh}px;overflow:hidden;font-family:var(--body);color:var(--paper);-webkit-font-smoothing:antialiased;}`;
+    const ids = api.ids(), plan = ids.map((id, k) => Math.round(holdFor(id, k) * VIDEO.fps)), total = plan.reduce((a, b) => a + b, 0);
+    const cv = Object.assign(document.createElement("canvas"), { width: VIDEO.w, height: VIDEO.h }), ctx = cv.getContext("2d");
+    const chunks = []; let avcC = null, failed = null;
+    const enc = new VideoEncoder({
+      output: (c, meta) => {
+        const d = meta && meta.decoderConfig && meta.decoderConfig.description;
+        if (d && !avcC) avcC = new Uint8Array(ArrayBuffer.isView(d) ? d.buffer.slice(d.byteOffset, d.byteOffset + d.byteLength) : d);
+        const data = new Uint8Array(c.byteLength); c.copyTo(data);
+        chunks.push({ data, key: c.type === "key", ts: c.timestamp });
+      },
+      error: (e) => { failed = e; },
+    });
+    enc.configure({ codec, width: VIDEO.w, height: VIDEO.h, bitrate: 8e6, framerate: VIDEO.fps, avc: { format: "avc" } });
+    let f = 0;
+    for (let k = 0; k < ids.length; k++) {
+      if (k > 0) api.go(k);
+      for (let j = 0; j < plan[k]; j++, f++) {
+        if (signal.aborted) throw new DOMException("Stopped", "AbortError");
+        if (f > 0) clock.advance(1000 / VIDEO.fps); else clock.sync();
+        await drawVideoFrame(doc, css, ctx);
+        let vf;
+        try { vf = new VideoFrame(cv, { timestamp: Math.round((f * 1e6) / VIDEO.fps), duration: Math.round(1e6 / VIDEO.fps) }); }
+        catch { throw new VideoError("This browser won't turn the page into video. Try Chrome, Edge or Firefox on a computer."); }
+        enc.encode(vf, { keyFrame: f % (VIDEO.fps * 2) === 0 }); vf.close();
+        while (enc.encodeQueueSize > 4 && !failed) await new Promise((r) => setTimeout(r, 4));
+        if (failed) throw failed;
+        onProgress((f + 1) / total);
+      }
+    }
+    await enc.flush(); enc.close();
+    if (failed) throw failed;
+    if (!avcC) throw new VideoError("The video encoder didn't say how to play its video. Try Chrome or Edge.");
+    return new Blob(mp4Parts(chunks, avcC, VIDEO), { type: "video/mp4" });
+  } finally { fr.remove(); }
+}
+
+// ---------- share image ----------
+function roundRect(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+function fit(ctx, text, maxW, size, weight, family) { do { ctx.font = `${weight} ${size}px ${family}`; size -= 2; } while (ctx.measureText(text).width > maxW && size > 20); }
+function wrap(ctx, text, x, y, maxW, lh, maxLines = 3) {
+  const words = text.split(" "); let line = "", lines = [];
+  for (const w of words) { const t = line ? line + " " + w : w; if (ctx.measureText(t).width > maxW && line) { lines.push(line); line = w; } else line = t; }
+  if (line) lines.push(line);
+  if (lines.length > maxLines) { lines = lines.slice(0, maxLines); lines[maxLines - 1] = lines[maxLines - 1].replace(/\s*\S*$/, "…"); }
+  lines.forEach((l, i) => ctx.fillText(l, x, y + i * lh));
+  return y + lines.length * lh;
+}
+// the first color that reads well on a background (WCAG contrast 4.5+), else the best one
+const lum = (hex) => [1, 3, 5].map((k) => parseInt(hex.slice(k, k + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4))).reduce((a, c, i) => a + c * [0.2126, 0.7152, 0.0722][i], 0);
+const contrast = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+const readableOn = (band, picks) => picks.find((p) => contrast(band, p) >= 4.5) || [...picks].sort((p, q) => contrast(band, q) - contrast(band, p))[0];
+function weirdFact() {
+  const lw = WD.lastWords, wc = WD.calendar;
+  if (shown("lastwords") && lw?.shouldWork >= 25) return `Claude said "This should work now" ×${fmt(lw.shouldWork)}`;
+  if (!shown("weird-days")) return null;
+  if (wc?.unhinged?.prompts >= 40) return `Most unhinged hour: ${fmt(wc.unhinged.prompts)} prompts in 60 minutes`;
+  if (wc?.fullMoons >= 3) return `Online for ${wc.fullMoons} of ${wc.moonsSoFar} full moons`;
+  return null;
+}
+function drawBackdrop(ctx, Wd, H, bg, fg, a) {
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, Wd, H);
+  if (a.id === "night_owl") {
+    ctx.fillStyle = "#fff";
+    for (let i = 0; i < 70; i++) { ctx.globalAlpha = 0.25 + ((i * 37) % 10) / 14; ctx.beginPath(); ctx.arc((i * 151) % Wd, (i * 97) % 560, 1.5 + (i % 3), 0, 7); ctx.fill(); }
+    ctx.globalAlpha = 1; ctx.fillStyle = C.sun; ctx.beginPath(); ctx.arc(900, 190, 95, 0, 7); ctx.fill();
+    ctx.fillStyle = bg; ctx.beginPath(); ctx.arc(935, 165, 90, 0, 7); ctx.fill();
+  } else {
+    ctx.fillStyle = fg; ctx.globalAlpha = 0.07; ctx.beginPath(); ctx.arc(950, 160, 260, 0, 7); ctx.fill(); ctx.globalAlpha = 1;
+  }
+}
+function drawHeader(ctx, fg, X) {
+  ctx.fillStyle = fg; ctx.textBaseline = "alphabetic";
+  ctx.font = `700 30px ${FONTS.mono}`; ctx.fillText(`CLAUDE WRAPPED ${W.meta.year}`, X, 104);
+  if (W.meta.name && !hideName) { ctx.globalAlpha = 0.7; ctx.fillText(W.meta.name, X, 146); ctx.globalAlpha = 1; }
+}
+function drawFooter(ctx, fg, X, H) {
+  ctx.fillStyle = fg; ctx.globalAlpha = 0.6; ctx.font = `600 24px ${FONTS.mono}`;
+  ctx.fillText("made with ClaudeWrapped · counted locally, nothing uploaded", X, H - 52); ctx.globalAlpha = 1;
+}
+// Simple: who you are, your real hourly skyline, three numbers and a line or two.
+function drawSimple(ctx, Wd, H, X, bg, fg, ac, a) {
+  drawBackdrop(ctx, Wd, H, bg, fg, a); drawHeader(ctx, fg, X);
+  ctx.font = `150px "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif`; ctx.fillText(a.emoji, X - 6, 330);
+  ctx.globalAlpha = 0.75; ctx.font = `700 28px ${FONTS.mono}`; ctx.fillText("MY CLAUDE PERSONALITY", X, 386); ctx.globalAlpha = 1;
+  ctx.fillStyle = ac; fit(ctx, a.name.toUpperCase(), Wd - 2 * X, 136, 900, FONTS.display); ctx.fillText(a.name.toUpperCase(), X - 4, 510);
+  // skyline
+  const top = 646, ch = 230, bw = (Wd - 2 * X) / 24, max = Math.max(...TM.hour, 1), ph = TM.peakHour;
+  TM.hour.forEach((v, h) => {
+    const bh = Math.max(6, (ch * v) / max), x = X + h * bw;
+    ctx.fillStyle = h === ph ? ac : (h >= 22 || h < 5) ? ac : fg;
+    ctx.globalAlpha = h === ph ? 1 : (h >= 22 || h < 5) ? 0.55 : 0.28;
+    roundRect(ctx, x + 3, top + ch - bh, bw - 6, bh, 6); ctx.fill();
+  });
+  ctx.globalAlpha = 1;
+  const label = `${TM.peakHourLabel} peak`;
+  ctx.font = `900 40px ${FONTS.display}`;
+  const lw = ctx.measureText(label).width + 40, cx = X + ph * bw + bw / 2;
+  const lx = Math.max(X, Math.min(Wd - X - lw, cx - lw / 2)), ly = top - 92;
+  ctx.fillStyle = ac; roundRect(ctx, lx, ly, lw, 62, 16); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(cx - 12, ly + 61); ctx.lineTo(cx + 12, ly + 61); ctx.lineTo(cx, ly + 78); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = bg; ctx.fillText(label, lx + 20, ly + 46);
+  ctx.fillStyle = fg; ctx.globalAlpha = 0.6; ctx.font = `600 22px ${FONTS.mono}`;
+  [[0, "12a"], [6, "6a"], [12, "12p"], [18, "6p"], [23, "11p"]].forEach(([h, t]) => ctx.fillText(t, X + h * bw + 2, top + ch + 34));
+  ctx.globalAlpha = 1;
+  // three numbers
+  const cw = (Wd - 2 * X) / 3, ny = 1036;
+  const onBand = readableOn(ac, [bg, C.ink, C.paper]);
+  ctx.fillStyle = ac; ctx.fillRect(0, ny - 100, Wd, 174);
+  [[compact(T.prompts), "prompts"], [compact(T.hours), "hours together"], [fmt(T.activeDays), "active days"]].forEach(([v, l], i) => {
+    ctx.fillStyle = onBand; fit(ctx, v, cw - 48, 88, 900, FONTS.display); ctx.fillText(v, X + i * cw, ny);
+    ctx.font = `700 26px ${FONTS.body}`; ctx.fillText(l, X + i * cw, ny + 42);
+  });
+  // a line or two
+  const lines = [];
+  if (opts.weird) { const f = weirdFact(); if (f) lines.push(f); }
+  if (opts.words && shown("you") && Y.shortTop[0]) lines.push(`My catchphrase: "${Y.shortTop[0].text}" ×${fmt(Y.shortTop[0].count)}`);
+  if (opts.theme && shown("projects") && W.projects.theme) { const th = W.projects.theme; lines.push(`${W.projects.count} projects, ${th.count} ${th.count === 1 ? th.word : pluralWord(th.word)}`); }
+  let y = 1160;
+  for (const f of lines.slice(0, 2)) {
+    ctx.fillStyle = ac; ctx.beginPath(); ctx.arc(X + 9, y - 11, 9, 0, 7); ctx.fill();
+    ctx.fillStyle = fg; fit(ctx, f, Wd - 2 * X - 40, 31, 700, FONTS.body); ctx.fillText(f, X + 34, y);
+    y += 50;
+  }
+  drawFooter(ctx, fg, X, H);
+}
+// All stats: the original, denser layout.
+function drawFull(ctx, Wd, H, X, bg, fg, ac, a) {
+  drawBackdrop(ctx, Wd, H, bg, fg, a); drawHeader(ctx, fg, X);
+  ctx.font = `120px "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif`; ctx.fillText(a.emoji, X - 6, 300);
+  ctx.font = `800 34px ${FONTS.body}`; ctx.fillText("My Claude personality:", X, 368);
+  ctx.fillStyle = ac; fit(ctx, a.name.toUpperCase(), Wd - 2 * X, 140, 900, FONTS.display); ctx.fillText(a.name.toUpperCase(), X - 4, 490);
+  ctx.fillStyle = fg; ctx.font = `600 32px ${FONTS.body}`;
+  let y = wrap(ctx, a.line, X, 548, Wd - 2 * X, 42, 2) + 22;
+  const tiles = [[compact(T.prompts), "prompts"], [compact(T.hours), "hours together"], [fmt(T.activeDays), "active days"],
+    [fmt(TM.streak.longest), "day streak"], [T.commits ? compact(T.commits) : compact(W.code.linesTyped), T.commits ? "commits" : "lines typed"], [compact(W.tokens.total), "tokens"]];
+  const tw = (Wd - 2 * X - 2 * 20) / 3, th = 146;
+  tiles.forEach(([v, l], i) => {
+    const tx = X + (i % 3) * (tw + 20), ty = y + Math.floor(i / 3) * (th + 20);
+    ctx.fillStyle = fg; ctx.globalAlpha = 0.1; roundRect(ctx, tx, ty, tw, th, 26); ctx.fill(); ctx.globalAlpha = 1;
+    ctx.fillStyle = ac; fit(ctx, v, tw - 40, 66, 900, FONTS.display); ctx.fillText(v, tx + 22, ty + 80);
+    ctx.fillStyle = fg; ctx.font = `700 25px ${FONTS.body}`; ctx.fillText(l, tx + 22, ty + 120);
+  });
+  y += 2 * (th + 20) + 30;
+  const facts = [`Peak hour: ${TM.peakHourLabel}${TM.nightPct >= 35 ? " (go to bed)" : ""}`];
+  if (opts.weird) { const f = weirdFact(); if (f) facts.push(f); }
+  if (opts.theme && shown("projects") && W.projects.theme) facts.push(`${W.projects.count} projects, recurring theme: ${W.projects.theme.word.toUpperCase()} ×${W.projects.theme.count}`);
+  else if (W.projects.count) facts.push(`${W.projects.count} projects`);
+  if (opts.words && shown("you") && Y.shortTop[0]) facts.push(`My catchphrase: "${Y.shortTop[0].text}" ×${fmt(Y.shortTop[0].count)}`);
+  if (W.claude.absRight >= 25) facts.push(`Claude said "You're absolutely right" ×${fmt(W.claude.absRight)}`);
+  else if (W.claude.letMe) facts.push(`Claude said "Let me…" ×${fmt(W.claude.letMe)}`);
+  if (CW.tools[0]) facts.push(`Claude's favorite tool: ${CW.tools[0].name} ×${compact(CW.tools[0].count)}`);
+  ctx.font = `700 31px ${FONTS.body}`;
+  for (const f of facts.slice(0, 4)) {
+    if (y > H - 170) break;
+    ctx.fillStyle = ac; ctx.beginPath(); ctx.arc(X + 9, y - 11, 9, 0, 7); ctx.fill();
+    ctx.fillStyle = fg; fit(ctx, f, Wd - 2 * X - 40, 31, 700, FONTS.body); ctx.fillText(f, X + 34, y);
+    y += 48;
+  }
+  if (W.badges.length && y < H - 110) {
+    let bx = X; const by = y + 4;
+    ctx.font = `800 26px ${FONTS.body}`;
+    for (const b of W.badges.slice(0, 3)) {
+      const w = ctx.measureText(b.name).width + 40;
+      if (bx + w > Wd - X) break;
+      ctx.fillStyle = fg; roundRect(ctx, bx, by, w, 50, 25); ctx.fill();
+      ctx.fillStyle = bg; ctx.fillText(b.name, bx + 20, by + 35);
+      bx += w + 14;
+    }
+  }
+  drawFooter(ctx, fg, X, H);
+}
+function drawShare() {
+  const cv = $("share");
+  if (!cv) return;
+  const ctx = cv.getContext("2d"), [bg, fg, ac] = W._look;
+  ctx.globalAlpha = 1;
+  (opts.layout === "full" ? drawFull : drawSimple)(ctx, 1080, 1350, 72, bg, fg, ac, W.archetype);
+  const img = $("shareimg");
+  if (img) img.src = cv.toDataURL("image/png");
+}
+
+// ---------- story engine ----------
+const root = $("cards"), prog = $("progress"), frame = $("frame"), nav = $("nav");
+const moreBtn = $("more"), sheet = $("sheet"), scrim = $("scrim"), sheetBody = $("sheet-body");
+root.innerHTML = cards.map((c, i) => `<section class="card ${c.cls || ""} ${c.more && !c.ownMore ? "has-more" : ""}" id="card-${c.id}" role="group" aria-roledescription="slide" aria-label="${i + 1} of ${cards.length}" style="--bg:${c.bg};--fg:${c.fg};--ac:${c.ac}">${c.html}</section>`).join("");
+prog.innerHTML = cards.map(() => "<i></i>").join("");
+const els = [...root.children];
+// wrap each card's main content so it sits centered between the label and the fine print
+for (const el of els) {
+  const body = document.createElement("div");
+  body.className = "body";
+  const keep = (n) => n.classList && (n.classList.contains("kicker") || n.classList.contains("fine") || n.classList.contains("deco") || n.classList.contains("intro-year") || n.classList.contains("hint"));
+  const kids = [...el.children].filter((n) => !keep(n));
+  if (!kids.length) continue;
+  el.insertBefore(body, kids[0]);
+  for (const k of kids) body.appendChild(k);
+  const hint = el.querySelector(":scope > .hint"); if (hint) el.appendChild(hint);
+}
+let cur = -1, sheetOpen = false, wipeT = 0;
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+function countUp(el) {
+  const to = +el.dataset.count, f = el.dataset.fmt;
+  const show = (v) => (el.textContent = numText(v, f));
+  if (reduce || to < 10) return show(to);
+  const t0 = performance.now(), dur = 900;
+  const step = (t) => { const p = Math.min(1, (t - t0) / dur); show(to * (1 - Math.pow(1 - p, 3))); if (p < 1) requestAnimationFrame(step); };
+  requestAnimationFrame(step);
+}
+// shrink big type until it fits its box, so long numbers and names never spill off the card
+function fitAll(card) {
+  card.querySelectorAll(".num").forEach((n) => { n.textContent = numText(+n.dataset.count, n.dataset.fmt); });
+  card.querySelectorAll(".mega, .fit").forEach((el) => {
+    el.style.fontSize = "";
+    let size = parseFloat(getComputedStyle(el).fontSize), guard = 40;
+    const min = +(el.dataset.min || 24), step = min < 20 ? 1 : 3;
+    while (el.scrollWidth > el.clientWidth + 1 && size > min && guard--) { size -= step; el.style.fontSize = size + "px"; }
+  });
+}
+function go(i) {
+  i = Math.max(0, Math.min(cards.length - 1, i));
+  if (i === cur) return;
+  if (sheetOpen) closeSheet(false);
+  const prev = cur;
+  cur = i;
+  frame.scrollTop = 0;
+  const c = cards[i];
+  els.forEach((e, k) => { e.classList.remove("leaving", "wipe", "back"); e.classList.toggle("active", k === i); e.inert = k !== i; });
+  if (prev >= 0 && !reduce) {
+    // the new card wipes in over the old one, from the side you're moving towards
+    els[prev].classList.add("leaving"); els[i].classList.add("wipe"); if (i < prev) els[i].classList.add("back");
+    clearTimeout(wipeT); wipeT = setTimeout(() => els.forEach((e) => e.classList.remove("leaving", "wipe", "back")), 260);
+  }
+  [...prog.children].forEach((p, k) => p.classList.toggle("done", k <= i));
+  for (const v of ["bg", "fg", "ac"]) frame.style.setProperty("--" + v, c[v]);
+  moreBtn.hidden = !c.more || !!c.ownMore;
+  if (c.more) moreBtn.textContent = "+ " + c.more.label;
+  fitAll(els[i]);
+  els[i].querySelectorAll(".num").forEach(countUp);
+  if (c.id === "share") drawShare();
+  try { history.replaceState(null, "", `#${c.id}`); } catch {}
+}
+let sheetFrom = null;
+function openSheet(m, from) {
+  const c = cards[cur];
+  m = m || c.more;
+  if (!m) return;
+  sheetFrom = from || null;
+  sheet.style.cssText = `--bg:${c.bg};--fg:${c.fg};--ac:${c.ac}`;
+  $("sheet-title").textContent = m.title || m.label;
+  sheetBody.innerHTML = typeof m.html === "function" ? m.html() : m.html;
+  sheetBody.scrollTop = 0;
+  sheet.classList.add("open"); scrim.classList.add("open");
+  sheetOpen = true;
+  els[cur].inert = true; nav.inert = true; moreBtn.inert = true;
+  $("sheet-close").focus({ preventScroll: true });
+}
+function closeSheet(refocus = true) {
+  if (!sheetOpen) return;
+  sheet.classList.remove("open"); scrim.classList.remove("open");
+  sheetOpen = false;
+  els[cur].inert = false; nav.inert = false; moreBtn.inert = false;
+  if (refocus) (sheetFrom || moreBtn).focus({ preventScroll: true });
+  frame.scrollTop = 0;
+}
+moreBtn.onclick = () => openSheet();
+scrim.onclick = () => closeSheet();
+$("sheet-close").onclick = () => closeSheet();
+sheet.addEventListener("keydown", (e) => {
+  if (e.key !== "Tab") return;
+  const f = [...sheet.querySelectorAll("button, input, a[href]")].filter((x) => !x.disabled);
+  if (!f.length) return;
+  const first = f[0], last = f[f.length - 1];
+  if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+  else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+});
+sheetBody.addEventListener("change", (e) => {
+  const k = e.target.dataset && e.target.dataset.keep;
+  if (k) {
+    if (k === "name") hideName = !e.target.checked; else if (e.target.checked) hideSet.delete(k); else hideSet.add(k);
+    $("auditsum").textContent = auditSum();
+    drawShare(); // the image only shows what's ticked
+    return;
+  }
+  const o = e.target.dataset && e.target.dataset.opt;
+  if (!o) return;
+  opts[o] = e.target.type === "checkbox" ? e.target.checked : e.target.value;
+  drawShare();
+});
+$("prev").onclick = () => go(cur - 1);
+$("next").onclick = () => go(cur + 1);
+$("skip").onclick = (e) => { e.preventDefault(); go(cards.length - 1); };
+addEventListener("keydown", (e) => {
+  if (sheetOpen) { if (e.key === "Escape") { e.preventDefault(); closeSheet(); } return; }
+  const ctl = e.target.closest && e.target.closest("button, input, a, label");
+  if (ctl && !ctl.closest(".nav") && [" ", "Enter"].includes(e.key)) return; // let focused controls work
+  if (["ArrowRight", " ", "PageDown"].includes(e.key)) { e.preventDefault(); go(cur + 1); }
+  else if (["ArrowLeft", "PageUp"].includes(e.key)) { e.preventDefault(); go(cur - 1); }
+  else if (e.key === "Home") go(0); else if (e.key === "End") go(cards.length - 1);
+});
+let tx = null;
+frame.addEventListener("touchstart", (e) => { tx = sheetOpen ? null : e.touches[0].clientX; }, { passive: true });
+frame.addEventListener("touchend", (e) => { if (tx == null || sheetOpen) return; const dx = e.changedTouches[0].clientX - tx; if (Math.abs(dx) > 50) go(cur + (dx < 0 ? 1 : -1)); tx = null; });
+addEventListener("resize", () => cur >= 0 && fitAll(els[cur]));
+
+// share controls
+const toast = (msg) => { const t = $("toast"); t.textContent = msg; t.classList.add("show"); setTimeout(() => t.classList.remove("show"), 1800); };
+const shareBlob = () => new Promise((r) => $("share").toBlob(r, "image/png"));
+let hostSave = null;
+if (window.claude && typeof window.claude.use === "function") window.claude.use("downloads").then((d) => { hostSave = d; }, () => {});
+const framed = (() => { try { return window.self !== window.top; } catch { return true; } })();
+$("dl").onclick = async () => {
+  const blob = await shareBlob(), filename = `claude-wrapped-${W.meta.year}.png`;
+  if (hostSave) {
+    try { await hostSave.save({ filename, data: blob }); toast("Saved. Go post it."); }
+    catch (e) { if (e?.code !== "declined") toast(e?.code === "host_unavailable" ? "Can't save in this app. Press and hold the image instead." : "Couldn't save here. Press and hold the image instead."); }
+    return;
+  }
+  const url = URL.createObjectURL(blob);
+  const a = Object.assign(document.createElement("a"), { href: url, download: filename });
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000);
+  toast(framed ? "If nothing saved, press and hold the image." : "Saved. Go post it.");
+};
+$("cp").onclick = async () => {
+  try { await navigator.clipboard.write([new ClipboardItem({ "image/png": shareBlob() })]); toast("Copied! Paste it anywhere."); }
+  catch { toast("Couldn't copy here. Press and hold the image to save it."); }
+};
+$("custom").onclick = () => openSheet(null, $("custom"));
+if ($("privacy")) $("privacy").onclick = () => openSheet(PRIVACY_SHEET, $("privacy"));
+$("again").onclick = () => go(0);
+sheetBody.addEventListener("click", async (e) => {
+  if (!e.target.closest("#savecopy")) return;
+  const blob = new Blob([shareCopyHtml()], { type: "text/html" }), filename = `claude-wrapped-${W.meta.year}-share.html`;
+  if (hostSave) {
+    try { await hostSave.save({ filename, data: blob }); toast("Saved. Send that file to anyone."); }
+    catch (err) { if (err?.code !== "declined") toast("Couldn't save here. Try it on a computer."); }
+    return;
+  }
+  const url = URL.createObjectURL(blob);
+  const a = Object.assign(document.createElement("a"), { href: url, download: filename });
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000);
+  toast(framed ? "If nothing saved, try it on a computer." : "Saved. Send that file to anyone.");
+});
+
+// the video maker drives a hidden copy of this page through these
+if (window.__clock) window.__cwVideo = { go, ids: () => cards.map((c) => c.id) };
+async function saveFile(blob, filename, ok, framedHint) {
+  if (hostSave) {
+    try { await hostSave.save({ filename, data: blob }); toast(ok); }
+    catch (err) { if (err?.code !== "declined") toast("Couldn't save here. Try it on a computer."); }
+    return;
+  }
+  const url = URL.createObjectURL(blob);
+  const a = Object.assign(document.createElement("a"), { href: url, download: filename });
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 4000);
+  toast(framed ? framedHint : ok);
+}
+sheetBody.addEventListener("click", async (e) => {
+  if (!e.target.closest("#makevideo")) return;
+  if (videoJob) { videoJob.stop.abort(); return; }
+  const job = (videoJob = { stop: new AbortController(), pct: 0 });
+  const label = () => { const b = $("makevideo"); if (b) b.textContent = videoLabel(); };
+  label();
+  try {
+    const blob = await makeVideo((p) => { const pct = Math.floor(p * 100); if (pct !== job.pct) { job.pct = pct; label(); } }, job.stop.signal);
+    videoJob = null; label();
+    await saveFile(blob, `claude-wrapped-${W.meta.year}.mp4`, "Video saved. Go post it.", "If nothing saved, try it on a computer.");
+  } catch (err) {
+    videoJob = null; label();
+    if (err?.name !== "AbortError") { toast(err instanceof VideoError ? err.message : "Couldn't make the video. Try Chrome or Edge on a computer."); console.error(err); }
+  }
+});
+
+const start = cards.findIndex((c) => "#" + c.id === location.hash);
+go(start >= 0 ? start : 0);
+})();
+</script>
+</body>
+</html>

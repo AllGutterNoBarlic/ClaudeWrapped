@@ -1,0 +1,10 @@
+# Generated wrapped pages and stats contain personal data
+out/
+demo/
+claude-wrapped-*.html
+*.png
+stats-*.json
+node_modules/
+
+# Notes and screenshots from working on this project
+collab/
