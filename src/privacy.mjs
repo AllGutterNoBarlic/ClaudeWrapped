@@ -51,8 +51,8 @@ export function redact(stats, { hide = [], hideName = false } = {}) {
   if (h.has("births") && s.projects) s.projects.births = [];
   if (h.has("bill")) s.cost = null;
   const fo = s.files?.folders;
-  if (fo && (h.has("extremes") || h.has("files"))) { delete fo.top; delete fo.bottom; }
-  else if (fo && (h.has("projects") || h.has("births"))) for (const p of [...(fo.top || []), ...(fo.bottom || [])]) p.name = null;
+  // Only the heavyweights card uses these, and it says it shows project names, so it decides alone.
+  if (fo && h.has("extremes")) { delete fo.top; delete fo.bottom; }
   if (h.has("models") && s.cost) s.cost.byModel = [];
   if (h.has("you") && s.you) Object.assign(s.you, { shortTop: [], topWords: [], swearTop: null });
   if (h.has("unfiltered") && w.unfiltered) Object.assign(w.unfiltered, { nickname: null, food: null, stretched: null, longestWord: null });
