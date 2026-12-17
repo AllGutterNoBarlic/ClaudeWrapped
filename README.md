@@ -6,6 +6,11 @@ It runs entirely on your computer. It reads your local Claude Code history, coun
 
 An unofficial fan project, not made by or affiliated with Anthropic.
 
+<p align="center">
+  <img src="docs/preview.webp" width="270" alt="A Claude Wrapped video playing through its cards: hours together, peak hour, the API bill, the biggest and smallest projects, famous last words, the Night Owl personality and the share image">
+</p>
+<p align="center"><sub>Everything here is made from invented demo data. <a href="https://github.com/AllGutterNoBarlic/ClaudeWrapped/releases/download/v0.1.0/claude-wrapped-demo.mp4">Download the full 52-second video</a> (MP4, 19 MB).</sub></p>
+
 ## Make yours
 
 You need [Node.js](https://nodejs.org) 18 or newer and some Claude Code history.
@@ -52,6 +57,19 @@ The page opens in your browser when it's done. Click or use the arrow keys to mo
 ## What's in it
 
 Each card leads with one big number, chart or quote. Tap the button at the bottom of a card to see the rest of its stats.
+
+<p align="center">
+  <img src="docs/cards/intro.jpg" width="190" alt="The first card: Demo, your year with Claude was a lot. 2026">
+  <img src="docs/cards/clock.jpg" width="190" alt="The clock card: a bar chart of prompts by hour, peaking at 10 PM">
+  <img src="docs/cards/bill.jpg" width="190" alt="The bill card: a receipt for $7,235 at API prices, stamped Top 10%">
+  <img src="docs/cards/extremes.jpg" width="190" alt="The heavyweights card: GooseKart at 21 GB, StickyNotes at 3.4 KB">
+</p>
+<p align="center">
+  <img src="docs/cards/files.jpg" width="190" alt="The files card: 61 GB of project folders, counted in DVDs">
+  <img src="docs/cards/lastwords.jpg" width="190" alt="Famous last words: Claude said This should work now 412 times, you said still not working 190 times">
+  <img src="docs/cards/archetype.jpg" width="190" alt="The personality card: you are a Night Owl">
+  <img src="docs/cards/share.jpg" width="190" alt="The last card: the share image, with buttons to save, copy, customize and share">
+</p>
 
 - **The texts:** how many prompts you sent (only ones you typed, not automatic messages), sessions, active days, projects
 - **Time served:** hours together, measured in Shreks and in full-time jobs (2,080 hours a year)
