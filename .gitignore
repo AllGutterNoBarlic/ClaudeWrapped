@@ -1,7 +1,7 @@
 # Generated wrapped pages and stats contain personal data
 out/
 demo/
-claude-wrapped-*.html
+*-wrapped-*.html
 *.png
 stats-*.json
 node_modules/

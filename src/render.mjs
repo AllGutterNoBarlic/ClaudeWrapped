@@ -10,7 +10,7 @@ const PRIVACY = path.join(HERE, "privacy.mjs");
 export function renderHtml(stats) {
   const LS = String.fromCharCode(0x2028), PS = String.fromCharCode(0x2029);
   const json = JSON.stringify(stats).replace(/</g, "\\u003c").split(LS).join("\\u2028").split(PS).join("\\u2029");
-  const html = fs.readFileSync(TEMPLATE, "utf8");
+  const html = named(fs.readFileSync(TEMPLATE, "utf8"), stats.meta?.tool);
   const marker = '"__WRAPPED_DATA__"';
   const i = html.indexOf(marker);
   if (i < 0) throw new Error("template is missing its data marker");
@@ -20,6 +20,20 @@ export function renderHtml(stats) {
   const j = page.indexOf("/*__PRIVACY__*/");
   if (j < 0) throw new Error("template is missing its privacy marker");
   return page.slice(0, j) + rules + page.slice(j + "/*__PRIVACY__*/".length);
+}
+
+// The template is written for Claude Code. A page about another assistant is titled and described as that
+// assistant's wrapped (a Codex Wrapped, a Gemini Wrapped), so links, tabs and saved copies say the right name.
+function named(html, tool) {
+  if (!tool || !tool.id || tool.id === "claude") return html;
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  const ai = esc(tool.ai || tool.id), app = esc(tool.app || tool.ai || tool.id);
+  const head = html.indexOf("<script");
+  return html.slice(0, head)
+    .replace("<title>Claude Wrapped</title>", `<title>${ai} Wrapped</title>`)
+    .replace('aria-label="Claude Wrapped"', `aria-label="${ai} Wrapped"`)
+    .replace(/(<meta name="claude:search" content=")([^"]*)/, (m, a, b) => a + b.replace(/Claude Code/g, app).replace(/Claude/g, ai))
+    + html.slice(head);
 }
 
 export function writeHtml(stats, outFile) {

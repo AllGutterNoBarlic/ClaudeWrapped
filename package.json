@@ -1,7 +1,7 @@
 {
   "name": "claude-wrapped",
-  "version": "0.1.0",
-  "description": "Your year with Claude Code, wrapped. A silly, private, story-style recap of your Claude Code history, with a shareable image at the end.",
+  "version": "0.2.0",
+  "description": "Your year with Claude Code, wrapped. A silly, private, story-style recap of your Claude Code history, with a shareable image at the end. Also reads Codex, and experimentally Gemini CLI, Copilot CLI, opencode, Qwen Code, Cursor and Continue.",
   "type": "module",
   "bin": {
     "claude-wrapped": "bin/claude-wrapped.mjs"
@@ -25,7 +25,11 @@
     "claude-code",
     "wrapped",
     "year-in-review",
-    "stats"
+    "stats",
+    "codex",
+    "gemini-cli",
+    "copilot-cli",
+    "opencode"
   ],
   "license": "MIT",
   "repository": {

@@ -1,7 +1,7 @@
 {
   "name": "claude-wrapped",
   "description": "Your year with Claude Code, wrapped: a silly, private, story-style recap with archetypes like Night Owl, and a shareable image at the end. Runs entirely on your computer.",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "license": "MIT",
   "keywords": ["wrapped", "year-in-review", "stats", "fun"]
 }

@@ -4,6 +4,8 @@ Your year with Claude Code, wrapped. A silly, story-style recap of everything yo
 
 It runs entirely on your computer. It reads your local Claude Code history, counts things, and writes one HTML file. Nothing is uploaded, and there's no server, so nobody (including whoever made this tool) ever sees your data. You decide what, if anything, leaves your computer.
 
+It also works with Codex, and experimentally with Gemini CLI, Copilot CLI, opencode, Qwen Code, Cursor and Continue (see [Other assistants](#other-assistants)).
+
 An unofficial fan project, not made by or affiliated with Anthropic.
 
 <p align="center">
@@ -44,7 +46,9 @@ The page opens in your browser when it's done. Click or use the arrow keys to mo
 | `--name <name>` | Puts your name on the page and the share image |
 | `--deep` | Also checks when files changed in your Claude project folders, to fill in days whose session logs were deleted. Slower. |
 | `--year <yyyy>` | Wraps a different year (default: this year) |
-| `--out <file>` | Where to write the page (default: `./claude-wrapped-<year>.html`) |
+| `--tool <name>` | Reads another assistant's logs instead: `codex`, `gemini`, `copilot`, `opencode`, `qwen`, `cursor` or `continue`. `all` makes a separate wrapped for every assistant you have logs for (see [Other assistants](#other-assistants)). |
+| `--keep-logs` | Also sets Claude Code to stop deleting old session logs, so next year's wrapped covers the whole year (see [below](#where-the-numbers-come-from)) |
+| `--out <file>` | Where to write the page (default: `./claude-wrapped-<year>.html`, or `./codex-wrapped-<year>.html` and so on). A folder works too. |
 | `--no-git` | Doesn't read git history |
 | `--json <file>` | Also saves the computed stats as JSON |
 | `--no-open` | Doesn't open the page when done |
@@ -53,6 +57,42 @@ The page opens in your browser when it's done. Click or use the arrow keys to mo
 | `--show <cards>` | With `--share`, puts personal cards back in, comma-separated |
 | `--no-folders` | Doesn't add up how big your project folders are |
 | `--hide <cards>` | With `--share`, also leaves out these cards, comma-separated. `name` leaves out your name. Run `--help` for the card names. |
+
+## Other assistants
+
+ClaudeWrapped can read other coding assistants' local logs too, and makes the same story about them (a Codex Wrapped, a Gemini Wrapped...). Pick one with `--tool`:
+
+```sh
+npx github:AllGutterNoBarlic/ClaudeWrapped --tool codex
+```
+
+Each one is its own wrapped, named after its assistant: the page, the share image, the video and the files all say "Codex Wrapped", not Claude. If you use several, `--tool all` makes a separate wrapped for each one you have logs for, side by side in one folder:
+
+```sh
+npx github:AllGutterNoBarlic/ClaudeWrapped --tool all --out wrapped/
+```
+
+That writes `wrapped/claude-wrapped-2026.html`, `wrapped/codex-wrapped-2026.html` and so on. Without `--tool`, it wraps Claude Code, or whichever assistant you have the most logs for if you don't use Claude Code.
+
+| `--tool` | Reads | Status |
+|---|---|---|
+| `codex` | Codex CLI, IDE extension and desktop app: `~/.codex/sessions` | Tested on real logs |
+| `gemini` | Gemini CLI: `~/.gemini/tmp/*/chats` | Experimental: written from Gemini CLI's source code, not tried on real logs yet |
+| `copilot` | GitHub Copilot CLI: `~/.copilot/session-state` | Experimental: written from the published event format, not tried on real logs yet |
+| `opencode` | opencode: `~/.local/share/opencode` | Experimental: written from opencode's source code, not tried on real logs yet |
+| `qwen` | Qwen Code: `~/.qwen/projects/*/chats` | Experimental: tried on a few short chats |
+| `cursor` | Cursor's agent chats, from Cursor's own database | Experimental: tried on one short chat. Cursor doesn't save token counts locally, so the token cards stay empty. |
+| `continue` | Continue for VS Code and JetBrains: `~/.continue/sessions` | Experimental: tried on a few short chats. Continue doesn't save message times, so they're pieced together from its usage log. |
+
+"Experimental" means some numbers may be off or missing, and the page says so on its first and last cards. If one of them gets something wrong for you, an [issue](https://github.com/AllGutterNoBarlic/ClaudeWrapped/issues) with the numbers that look off (not your logs) helps a lot.
+
+A few things differ from Claude Code:
+
+- **The bill card is Claude Code only.** It prices tokens with Claude's API prices and compares them with Anthropic's published Claude Code spending, and there's nothing like that to compare against for the others.
+- **Commits** count when the assistant ran `git commit` itself or the commit message credits it (`Co-Authored-By: Codex` and so on).
+- **Prompts** are what was typed into the assistant's chat. Codex counts messages queued into it as yours, including ones sent by another program.
+- **Old logs:** Codex, Copilot CLI, opencode, Qwen Code, Cursor and Continue keep their logs until you delete them. Gemini CLI deletes sessions 30 days after you last used them; to keep them, add `"general": { "sessionRetention": { "enabled": false } }` to `~/.gemini/settings.json`.
+- Cursor and opencode keep their chats in a database, and reading it needs Node.js 22.13 or newer.
 
 ## What's in it
 
@@ -123,11 +163,13 @@ The first one that fits is yours. The next few become badges.
 - **Git history** in every folder Claude Code has worked in. A commit counts if Claude made it (it's in a session log) or it's credited to Claude (`Co-Authored-By: Claude`). Lines of code skip lockfiles, minified and vendored files, and any single file with more than 5,000 lines changed in one commit (usually generated data).
 - **Other traces:** leftover file-edit backups (`~/.claude/file-history`), the desktop app's session records, `.claude/` folders and `CLAUDE.md` files in your projects, and, with `--deep`, when files changed in those project folders.
 
-**Why the other traces matter:** Claude Code deletes a session's log 30 days after it goes quiet, unless you change `cleanupPeriodDays`. Without them, a December wrapped would mostly cover November. Prompts, tokens and tool counts can only come from logs that still exist, so for those months they're undercounts. To keep everything for next year, add this to `~/.claude/settings.json`:
+**Why the other traces matter:** Claude Code deletes a session's log 30 days after it goes quiet, unless you change `cleanupPeriodDays`. Without them, a December wrapped would mostly cover November. Prompts, tokens and tool counts can only come from logs that still exist, so for those months they're undercounts. To keep everything for next year, run it with `--keep-logs`, or add this to `~/.claude/settings.json` yourself:
 
 ```json
 { "cleanupPeriodDays": 99999 }
 ```
+
+`--keep-logs` only changes that one setting, saves a copy of the old file next to it (`settings.json.before-keep-logs`), and leaves the file alone if it isn't plain JSON. Logs that are already gone can't come back.
 
 ### How the bill works
 
@@ -175,7 +217,8 @@ node bin/claude-wrapped.mjs --share --show projects --hide danger,name
 
 There are no dependencies. `node bin/claude-wrapped.mjs --demo` builds a page from fake data, which is handy for working on the design. The code:
 
-- `src/collect.mjs` reads session logs and tallies everything
+- `src/tools/` has one reader per assistant. Each finds its logs and turns them into Claude Code-style events, so everything after it works the same for every assistant. `shape.mjs` has the shared helpers.
+- `src/collect.mjs` tallies everything from those events
 - `src/recover.mjs` finds projects, git commits and other traces
 - `src/weird.mjs` counts the odd stuff (timestamps, units, danger zone, records)
 - `src/stats.mjs` turns tallies into stats, comparisons and archetypes
@@ -183,6 +226,7 @@ There are no dependencies. `node bin/claude-wrapped.mjs --demo` builds a page fr
 - `src/prices.mjs` has the API price table and Anthropic's published spending numbers, for the bill
 - `src/template.html` is the story page and share image (plain HTML, CSS and JS)
 - `src/render.mjs` puts the stats into the page
+- `src/keeplogs.mjs` is `--keep-logs`
 - `src/privacy.mjs` decides what each card reveals and what a share copy leaves out. The page's privacy check uses it too.
 - `scripts/privacy-scan.mjs` checks the project before you publish it or a fork of it (below)
 

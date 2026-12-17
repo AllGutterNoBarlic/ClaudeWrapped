@@ -3,6 +3,8 @@ import { localDay } from "./collect.mjs";
 import { projectBaseName } from "./recover.mjs";
 import { newWeird, weirdStats } from "./weird.mjs";
 import { BENCH, costOf } from "./prices.mjs";
+import claudeTool from "./tools/claude.mjs";
+import { toolMeta } from "./tools/index.mjs";
 
 const VERB_STOP = new Set(["the", "a", "an", "and", "this", "that", "more", "some", "wip", "all", "new", "initial", "first", "v1", "v2"]);
 const DOW = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
@@ -11,12 +13,20 @@ const top = (obj, n, key = "name") => sortDesc(obj).slice(0, n).map(([k, v]) => 
 const round = (n, d = 0) => Math.round(n * 10 ** d) / 10 ** d;
 
 export function prettyModel(id) {
+  id = String(id).replace(/^[a-z0-9.-]+\//i, ""); // "anthropic/claude-sonnet-4" -> "claude-sonnet-4"
   let m = id.match(/^claude-([a-z]+)-(\d+)(?:-(\d{1,2}))?(?:-\d{8})?$/);
   if (m) return `${m[1][0].toUpperCase()}${m[1].slice(1)} ${m[2]}${m[3] ? "." + m[3] : ""}`;
   m = id.match(/^claude-(\d)(?:-(\d))?-([a-z]+)/);
   if (m) return `${m[3][0].toUpperCase()}${m[3].slice(1)} ${m[1]}${m[2] ? "." + m[2] : ""}`;
-  return id;
+  // other makers: "gpt-6.3-astra" -> "GPT-6.3 Astra", "gemini-2.5-pro" -> "Gemini 2.5 Pro"
+  const words = id.replace(/:([\w.]+).*$/, " $1").replace(/-\d{8}$/, "").split(/[-_ ]+/).filter(Boolean);
+  if (!words.length || id.length > 60) return id;
+  const nice = words.map((w) => (/^(gpt|ai|llm|\d+(\.\d+)?[bkm])$/i.test(w) ? w.toUpperCase() : /^o\d/.test(w) ? w : w[0].toUpperCase() + w.slice(1)));
+  if (/^GPT$/.test(nice[0]) && /^\d/.test(nice[1] || "")) nice.splice(0, 2, `GPT-${nice[1]}`);
+  return nice.join(" ");
 }
+const aiOf = (s) => s.meta?.tool?.ai || "Claude";
+const aisOf = (s) => { const a = aiOf(s); return /(s|x|z|ch|sh)$/i.test(a) ? a + "es" : a + "s"; };
 
 export const hourLabel = (h) => `${h % 12 || 12} ${h < 12 ? "AM" : "PM"}`;
 const timeLabel = (t) => { const d = new Date(t); const h = d.getHours(); return `${h % 12 || 12}:${String(d.getMinutes()).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; };
@@ -60,15 +70,15 @@ export const ARCHETYPES = [
   { id: "early_bird", name: "Early Bird", emoji: "🐓", test: (s) => s.time.morningPct >= 30,
     line: (s) => `${s.time.morningPct}% of your prompts landed before 9am. Disgusting. Respect.` },
   { id: "middle_manager", name: "Middle Manager", emoji: "📋", test: (s) => s.claudeWork.subagents >= 100,
-    line: (s) => `You sent out ${s.claudeWork.subagents.toLocaleString()} sub-agents. You don't code anymore, you delegate to Claudes who delegate to Claudes.` },
+    line: (s) => `You sent out ${s.claudeWork.subagents.toLocaleString()} sub-agents. You don't code anymore, you delegate to ${aisOf(s)} who delegate to ${aisOf(s)}.` },
   { id: "mad_scientist", name: "Mad Scientist", emoji: "🧪", test: (s) => s.projects.count >= 20,
     line: (s) => `${s.projects.count} projects. You don't finish projects, you collect them.` },
   { id: "commit_goblin", name: "Commit Goblin", emoji: "👺", test: (s) => s.git.commits >= 8 * Math.max(1, s.totals.activeDays) / 2 && s.git.commits >= 200,
     line: (s) => `${s.git.commits.toLocaleString()} commits. If it compiles, it ships.` },
   { id: "yes_chef", name: "Yes Chef", emoji: "🧑‍🍳", test: (s) => s.you.approvalPct >= 15,
-    line: (s) => `${s.you.approvalPct}% of your prompts were basically "yes". Claude cooks, you nod.` },
+    line: (s) => `${s.you.approvalPct}% of your prompts were basically "yes". ${aiOf(s)} cooks, you nod.` },
   { id: "potty_mouth", name: "Potty Mouth", emoji: "🧼", test: (s) => s.you.swearsPer100 >= 2,
-    line: (s) => `${s.you.swears.toLocaleString()} swears. Claude has heard things.` },
+    line: (s) => `${s.you.swears.toLocaleString()} swears. ${aiOf(s)} has heard things.` },
   { id: "royalty", name: "Polite Royalty", emoji: "👑", test: (s) => s.you.politePer100 >= 10,
     line: (s) => `${(s.you.please + s.you.thanks).toLocaleString()} pleases and thank-yous. When the robots take over, you're safe.` },
   { id: "marathoner", name: "Marathoner", emoji: "🏃", test: (s) => s.sessions.avgMinutes >= 180,
@@ -78,7 +88,7 @@ export const ARCHETYPES = [
   { id: "exterminator", name: "Bug Exterminator", emoji: "🪳", test: (s) => s.you.bugPct >= 30,
     line: (s) => `${s.you.bugPct}% of your prompts were about bugs. They fear you.` },
   { id: "streak_freak", name: "Streak Freak", emoji: "🔥", test: (s) => s.time.streak.longest >= 21,
-    line: (s) => `${s.time.streak.longest} days in a row. Claude is basically your roommate.` },
+    line: (s) => `${s.time.streak.longest} days in a row. ${aiOf(s)} is basically your roommate.` },
   { id: "weekend_warrior", name: "Weekend Warrior", emoji: "🛡️", test: (s) => s.time.weekendPct >= 40,
     line: (s) => `${s.time.weekendPct}% of your prompts happened on weekends. Rest is for the weak.` },
   { id: "chaos_gremlin", name: "Chaos Gremlin", emoji: "🧨", test: (s) => s.weird.danger.rmrf + s.weird.danger.forcePush + s.weird.danger.resetHard >= 100,
@@ -86,7 +96,7 @@ export const ARCHETYPES = [
   { id: "token_furnace", name: "Token Furnace", emoji: "🚂", test: (s) => s.tokens.total >= 1e9,
     line: (s) => `You burned through ${round(s.tokens.total / 1e9, 1)} billion tokens. Choo choo.` },
 ];
-const FALLBACK = { id: "vibe_coder", name: "Vibe Coder", emoji: "🎧", line: () => "You and Claude just vibe. No notes." };
+const FALLBACK = { id: "vibe_coder", name: "Vibe Coder", emoji: "🎧", line: (s) => `You and ${aiOf(s)} just vibe. No notes.` };
 
 function pickArchetype(s) {
   const hits = ARCHETYPES.filter((a) => { try { return a.test(s); } catch { return false; } });
@@ -94,7 +104,7 @@ function pickArchetype(s) {
   return { archetype: pack(hits[0] || FALLBACK), badges: hits.slice(1, 5).map(pack) };
 }
 
-export function buildStats(R, X, { year, name }) {
+export function buildStats(R, X, { year, name, tool = claudeTool }) {
   const sessionsFromLogs = R.sessions.length;
   const minutesFromLogs = R.sessions.reduce((a, s) => a + s.minutes, 0);
   const recMinutes = X.recovered.reduce((a, s) => a + s.minutes, 0);
@@ -103,7 +113,7 @@ export function buildStats(R, X, { year, name }) {
   const totalMinutes = minutesFromLogs + recMinutes + infMinutes;
   const longestSession = R.sessions.reduce((a, s) => (s.minutes > a.minutes ? s : a), { minutes: 0 });
 
-  const activeDays = new Set([...R.activeDays, ...X.extraDays]);
+  const activeDays = new Set([...R.activeDays, ...X.extraDays, ...Object.keys(R.perDay)]); // a day you sent a prompt counts, even in a one-message session
   if (X.firstStart) activeDays.add(localDay(X.firstStart));
   const st = streaks(activeDays);
   const allStarts = [...R.sessions.map((s) => s.start), ...X.recovered.map((s) => s.start), ...X.inferred.map((s) => s.start)];
@@ -146,7 +156,8 @@ export function buildStats(R, X, { year, name }) {
   }
   const costDays = R.usageDays?.size || activeDays.size;
   const usdPerDay = usd / Math.max(1, costDays);
-  const cost = usd >= 1 ? {
+  // only for Claude Code: the comparison is Anthropic's published Claude Code spend
+  const cost = tool.id === "claude" && usd >= 1 ? {
     total: Math.round(usd), perDay: round(usdPerDay, 2), days: costDays,
     byModel: sortDesc(usdByName).filter(([, v]) => v >= 0.5).map(([name, v]) => ({ name, usd: Math.round(v) })), unpricedTokens: unpriced,
     avgPerDay: BENCH.avgPerDay, p90PerDay: BENCH.p90PerDay, source: BENCH.source,
@@ -196,12 +207,12 @@ export function buildStats(R, X, { year, name }) {
 
   const s = {
     meta: {
-      year, name: name || null, generatedAt: new Date().toISOString(), version: "0.1.0",
+      year, name: name || null, generatedAt: new Date().toISOString(), version: "0.2.0", tool: toolMeta(tool),
       firstDay, oldestLog: R.files.oldest, logs: R.files.main, subLogs: R.files.side, gb: round(R.files.bytes / 1e9, 1),
       recoveredSessions: X.recovered.length, inferredSessions: X.inferred.length, traceDays: Object.keys(calendarSources).length,
       reposScanned: X.reposScanned, deep: !!X.deep,
       cleanupDays: X.cleanupDays,
-      logsTrimmed: firstDay != null && (Date.now() - firstDay) / 864e5 > X.cleanupDays,
+      logsTrimmed: X.cleanupDays != null && firstDay != null && (Date.now() - firstDay) / 864e5 > X.cleanupDays,
     },
     totals: {
       prompts: R.prompts, sessions: sessionCount, hours: round(totalMinutes / 60), activeDays: activeDays.size,

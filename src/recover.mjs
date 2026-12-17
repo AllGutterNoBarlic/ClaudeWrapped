@@ -9,13 +9,13 @@ import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { HOME, claudeDir, claudeJsonPath, desktopAppDir, walkFiles, readJson, normPath, normKey } from "./paths.mjs";
 import { GAP_MS, cappedMinutes, localDay } from "./collect.mjs";
+import claudeTool from "./tools/claude.mjs";
 
 const SLACK_MS = 30 * 60 * 1000;
 const MAX_FILE_LINES = 5000; // a single file changing by more than this in one commit is generated data, not code
 const GENERATED = /(^|\/)(node_modules|vendor|dist|build|third_party|\.next)\/|(package-lock\.json|yarn\.lock|pnpm-lock\.yaml|bun\.lockb?|Cargo\.lock|poetry\.lock|composer\.lock|Gemfile\.lock|go\.sum)$|\.min\.(js|css)$|\.map$/i;
 const PRUNE = new Set(["node_modules", "Library", ".venv", "venv", "site-packages", "Temp", "obj", "bin", "build", "dist", ".next", "__pycache__", ".gradle", ".cache", ".claude", ".git", "target", "Builds", ".turbo", "Pods", "DerivedData"]);
 const SKIP_PROBE = /^(\$|\.|windows$|program files|programdata$|recovery$|perflogs$|system volume|users$|documents and settings$|config\.msi$|onedrivetemp$|intel$|inetpub$|appdata$|library$|applications$|system$|private$|volumes$|usr$|bin$|sbin$|etc$|var$|opt$|proc$|dev$|snap$|node_modules$)/i;
-const CLAUDE_COMMIT = /co-authored-by:\s*claude|generated with \[?claude code/i;
 
 // Folders that aren't really projects: the desktop app's per-session scratch folders, temp dirs, home, drive roots.
 function canonProject(p) {
@@ -58,7 +58,7 @@ function findRepos(dir, depth, out) {
   for (const e of ents) if (e.isDirectory() && !PRUNE.has(e.name)) findRepos(path.join(dir, e.name), depth - 1, out);
 }
 
-function gitCommits(repo) {
+function gitCommits(repo, credit) {
   let out = "";
   try {
     out = execFileSync("git", ["-C", repo, "log", "--all", "--format=%x1e%H%x1f%ct%x1f%s%x1f%B%x1f", "--numstat"], {
@@ -77,7 +77,7 @@ function gitCommits(repo) {
       if (n > MAX_FILE_LINES || GENERATED.test(f.slice(2).join("\t"))) continue;
       loc += n;
     }
-    list.push({ hash, t: +ct * 1000, subject: (subject || "").slice(0, 120), claude: CLAUDE_COMMIT.test(body || ""), loc, raw, repo });
+    list.push({ hash, t: +ct * 1000, subject: (subject || "").slice(0, 120), claude: !!credit && credit.test(body || ""), loc, raw, repo });
   }
   return list;
 }
@@ -99,7 +99,10 @@ function intervals(ts) {
   return out;
 }
 
-export async function recover(R, { year, git = true, deep = false, log = () => {} }) {
+// tool: which assistant's logs R came from. Claude Code leaves more traces than the others (its settings,
+// desktop app records, file backups, .claude folders), so steps 2-4 only run for it.
+export async function recover(R, { year, git = true, deep = false, log = () => {}, tool = claudeTool }) {
+  const isClaude = tool.id === "claude";
   const projectPaths = new Map(); // key -> { path, sessions, prompts, minutes, first, last, evidence:[] }
   const addProject = (p) => {
     const c = canonProject(p);
@@ -118,10 +121,11 @@ export async function recover(R, { year, git = true, deep = false, log = () => {
   }
 
   // 2. Every folder Claude Code was ever trusted in
-  const cj = readJson(claudeJsonPath());
+  const cj = isClaude ? readJson(claudeJsonPath()) : null;
   const firstStart = cj?.firstStartTime ? Date.parse(cj.firstStartTime) : null;
-  const settings = readJson(path.join(claudeDir(), "settings.json"));
-  const cleanupDays = Number.isFinite(+settings?.cleanupPeriodDays) && +settings.cleanupPeriodDays > 0 ? +settings.cleanupPeriodDays : 30;
+  const settings = isClaude ? readJson(path.join(claudeDir(), "settings.json")) : null;
+  const cleanupDays = !isClaude ? (tool.retentionDays ? tool.retentionDays() : null) // null: this tool keeps its logs
+    : Number.isFinite(+settings?.cleanupPeriodDays) && +settings.cleanupPeriodDays > 0 ? +settings.cleanupPeriodDays : 30;
   const allKnown = new Set();
   for (const p of Object.keys(cj?.projects || {})) { const c = canonProject(p); if (c) allKnown.add(c); }
 
@@ -134,7 +138,7 @@ export async function recover(R, { year, git = true, deep = false, log = () => {
     r.ts.push(t);
     if (cwd && !r.cwd) r.cwd = cwd;
   };
-  const desktopRecords = walkFiles(path.join(desktopAppDir(), "claude-code-sessions"), 4, (n) => /^local_.*\.json$/.test(n));
+  const desktopRecords = isClaude ? walkFiles(path.join(desktopAppDir(), "claude-code-sessions"), 4, (n) => /^local_.*\.json$/.test(n)) : [];
   for (const f of desktopRecords) {
     const j = readJson(f);
     if (!j) continue;
@@ -144,14 +148,14 @@ export async function recover(R, { year, git = true, deep = false, log = () => {
   }
   const fhRoot = path.join(claudeDir(), "file-history");
   let fhDirs = [];
-  try { fhDirs = fs.readdirSync(fhRoot); } catch {}
+  try { if (isClaude) fhDirs = fs.readdirSync(fhRoot); } catch {}
   for (const sid of fhDirs) for (const f of walkFiles(path.join(fhRoot, sid), 3, () => true)) addRec(sid, mtime(f));
   for (const [, r] of recovered) { const pr = addProject(r.cwd); if (pr) { pr.sessions++; pr.minutes += cappedMinutes(r.ts); for (const t of r.ts) touch(pr, t); } }
 
   // 4. Look next to known projects for other folders Claude set up (.claude/ or CLAUDE.md)
   const parents = new Set();
   for (const p of [...allKnown, ...[...projectPaths.values()].map((x) => x.path)]) parents.add(path.dirname(p));
-  for (const parent of parents) {
+  if (isClaude) for (const parent of parents) {
     const pk = normKey(parent);
     if (pk === normKey(path.dirname(HOME))) continue;
     let kids = [];
@@ -182,9 +186,9 @@ export async function recover(R, { year, git = true, deep = false, log = () => {
   if (git) {
     const repos = new Set();
     for (const p of [...[...projectPaths.values()].map((x) => x.path), ...candidates]) if (fs.existsSync(p)) findRepos(p, 3, repos);
-    log(`Checking ${repos.size} git repos for commits credited to Claude...`);
+    log(`Checking ${repos.size} git repos for commits${tool.credit ? ` credited to ${tool.ai}` : ""}...`);
     reposScanned = repos.size;
-    for (const repo of repos) for (const c of gitCommits(repo)) if (!repoCommits.has(c.hash)) repoCommits.set(c.hash, c);
+    for (const repo of repos) for (const c of gitCommits(repo, tool.credit)) if (!repoCommits.has(c.hash)) repoCommits.set(c.hash, c);
   }
   const fullHashes = [...repoCommits.keys()];
   const commits = new Map(); // hash -> { t, loc, subject, repo, fromLog }
@@ -217,7 +221,7 @@ export async function recover(R, { year, git = true, deep = false, log = () => {
   for (const [, c] of commits) if (c.recovered) evidence.push({ t: c.t, strong: true });
   for (const [, pr] of projectPaths) for (const t of pr.marker) evidence.push({ t, strong: true });
   if (deep) {
-    log("Deep scan: looking at when files changed in your Claude project folders...");
+    log(`Deep scan: looking at when files changed in your ${tool.ai} project folders...`);
     for (const [, pr] of projectPaths) {
       if (!fs.existsSync(pr.path)) continue;
       const ts = [];

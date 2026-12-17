@@ -46,8 +46,18 @@ function reservoir(arr, seenKey, holder, item, k) {
   else { const j = Math.floor(Math.random() * holder[seenKey]); if (j < k) arr[j] = item; }
 }
 
-export function newWeird() {
+// Scripts passed inside quotes, heredocs or here-strings aren't commands: `node -e "const x = 1"` is node, not const.
+export function commandOnly(cmd) {
+  return String(cmd || "")
+    .replace(/<<-?\s*(['"]?)(\w+)\1[^\n]*\n[\s\S]*?\n\s*\2\s*(?=\n|$)/g, "")
+    .replace(/@(['"])\r?\n[\s\S]*?\r?\n\1@/g, "''")
+    .replace(/'[^']*'/g, "''")
+    .replace(/"[^"]*"/g, '""');
+}
+
+export function newWeird(nameRe = RE.claude) {
   return {
+    nameRe, // the assistant's name, for counting how often you typed it
     nick: {}, why: 0, tired: 0, food: {}, love: 0, hate: 0, elongated: {}, longestWord: "", saidClaude: 0,
     replyMs: [], onRead: null, minuteOfDay: Array(1440).fill(0), perHour: {},
     longestReply: null, longestThink: null, longestWrite: null, unsupervised: null,
@@ -82,7 +92,7 @@ export function weirdPrompt(X, text, t, st) {
   for (const m of text.matchAll(RE.food)) inc(X.food, m[1].toLowerCase().replace(/s$/, "").replace(/^taco$/, "taco"));
   if (RE.love.test(text)) X.love++;
   if (RE.hate.test(text)) X.hate++;
-  X.saidClaude += count(RE.claude, text);
+  X.saidClaude += count(X.nameRe || RE.claude, text);
   if (text.length <= 1500) {
     RE.elongated.lastIndex = 0;
     for (const m of text.matchAll(RE.elongated)) {
@@ -121,9 +131,9 @@ export function weirdTool(X, b, t, st) {
   }
   const inp = b.input || {};
   if (/screenshot/i.test(b.name) || (typeof inp.action === "string" && /^(screenshot|zoom)$/.test(inp.action))) X.screenshots++;
-  if ((b.name === "Bash" || b.name === "PowerShell") && typeof inp.command === "string") {
+  if ((b.name === "Bash" || b.name === "PowerShell" || b.name === "Shell") && typeof inp.command === "string") {
     const c = inp.command;
-    for (let seg of c.split(/&&|\|\||;|\||\r?\n/)) {
+    for (let seg of commandOnly(c).split(/&&|\|\||;|\||\r?\n/)) {
       seg = seg.trim().replace(/^[&(]\s*/, "").replace(/^(\w+=\S*\s+)+/, "");
       if (!seg) continue;
       if (RE.sudo.test(seg)) { X.sudo++; seg = seg.replace(RE.sudo, ""); }

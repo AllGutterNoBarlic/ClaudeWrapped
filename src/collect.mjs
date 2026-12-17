@@ -1,10 +1,10 @@
-// Reads Claude Code session logs (JSONL) and tallies everything ClaudeWrapped shows.
+// Reads session logs and tallies everything ClaudeWrapped shows. Claude Code's logs are read as they are;
+// other tools' readers (src/tools) turn their logs into the same shape first.
 // Nothing leaves the machine: this only reads files and counts things.
 import fs from "node:fs";
 import path from "node:path";
-import readline from "node:readline";
-import { claudeDir, desktopAppDir, walkFiles } from "./paths.mjs";
-import { newWeird, weirdPrompt, weirdReply, weirdText, weirdTool } from "./weird.mjs";
+import { newWeird, weirdPrompt, weirdReply, weirdText, weirdTool, commandOnly } from "./weird.mjs";
+import claudeTool from "./tools/claude.mjs";
 
 export const GAP_MS = 120 * 60 * 1000; // gaps longer than 2h don't count as session time
 
@@ -56,7 +56,7 @@ export function cappedMinutes(ts) {
   return d / 60000;
 }
 
-export function newRaw(year) {
+export function newRaw(year, tool = claudeTool) {
   return {
     year, files: { main: 0, side: 0, bytes: 0, oldest: null, mainIds: new Set() }, dupes: 0,
     skipped: { meta: 0, notHuman: 0, automated: 0, interrupt: 0, empty: 0, compact: 0 },
@@ -73,25 +73,8 @@ export function newRaw(year) {
     claude: { absRight: 0, youreRight: 0, apologies: 0, perfect: 0, letMe: 0, greatCall: 0 },
     commits: new Map(), // short hash -> { t, lines, subject }
     sessions: [], // { id, start, end, minutes, prompts, cwd, ts }
-    x: newWeird(), // the odd stuff, see weird.mjs
+    x: newWeird(tool.nameRe), // the odd stuff, see weird.mjs
   };
-}
-
-function findTranscripts() {
-  const root = path.join(claudeDir(), "projects");
-  const main = [], side = [];
-  for (const f of walkFiles(root, 8, (n) => n.endsWith(".jsonl"))) {
-    const rel = path.relative(root, f).split(path.sep);
-    const isSide = rel.length !== 2 || path.basename(f).startsWith("agent-");
-    (isSide ? side : main).push(f);
-  }
-  // Cowork / desktop agent-mode sessions keep their own copies of Claude Code logs.
-  const cowork = path.join(desktopAppDir(), "local-agent-mode-sessions");
-  for (const f of walkFiles(cowork, 12, (n) => n.endsWith(".jsonl"))) {
-    const isSide = path.basename(f).startsWith("agent-") || /[\\/]subagents[\\/]/.test(f);
-    (isSide ? side : main).push(f);
-  }
-  return { main, side };
 }
 
 function cleanPrompt(text) {
@@ -104,7 +87,7 @@ function cleanPrompt(text) {
 }
 
 function commandStats(R, cmd) {
-  for (const seg of cmd.split(/&&|\|\||;|\||\r?\n/)) {
+  for (const seg of commandOnly(cmd).split(/&&|\|\||;|\||\r?\n/)) {
     const toks = seg.trim().replace(/^[&(]\s*/, "").split(/\s+/).filter(Boolean);
     while (toks.length && /^\w+=/.test(toks[0])) toks.shift(); // FOO=bar cmd
     if (!toks.length) continue;
@@ -112,7 +95,7 @@ function commandStats(R, cmd) {
     head = head.split(/[\\/]/).pop().toLowerCase().replace(/\.(exe|cmd|bat|ps1)$/, "");
     if (!/^[a-z0-9][a-z0-9._+-]*$/.test(head) || head.length > 30) continue;
     if (["cd", "set-location", "pushd", "popd", "sl"].includes(head)) { R.cd++; continue; }
-    if (["then", "do", "done", "fi", "else", "elif", "esac", "true", "false", "exit", "return", "in"].includes(head)) continue;
+    if (["then", "do", "done", "fi", "else", "elif", "esac", "true", "false", "exit", "return", "in", "if", "for", "while", "until", "foreach", "function", "try", "catch", "finally", "switch", "case", "param", "begin", "process", "end"].includes(head)) continue; // shell keywords, not commands
     inc(R.commands, head);
     if (head === "git") {
       for (let i = 1; i < toks.length; i++) {
@@ -180,7 +163,7 @@ function handleAssistant(R, e, seen, cmdById, t, st) {
     weirdTool(R.x, b, t, st);
     const inp = b.input || {};
     switch (name) {
-      case "Bash": case "PowerShell":
+      case "Bash": case "PowerShell": case "Shell":
         if (typeof inp.command === "string") { commandStats(R, inp.command); if (b.id) cmdById.set(b.id, inp.command); }
         break;
       case "Edit": { const n = linesIn(inp.new_string); R.linesTyped += n; noteFile(R, inp.file_path, n); break; }
@@ -283,16 +266,13 @@ function handlePrompt(R, e, content, t, st) {
   return 1;
 }
 
-async function parseFile(R, file, side, seen) {
+// One session's entries, in Claude Code's shape. Side files (sub-agents) add tokens and tool use, not prompts or time.
+async function parseEvents(R, events, { id, side, seen }) {
   const year = R.year;
   const ts = [], cwdCount = {}, cmdById = new Map();
   const st = { side, lastAssistantT: 0, lastPromptT: 0, toolsSinceHuman: 0 };
   let prompts = 0;
-  const rl = readline.createInterface({ input: fs.createReadStream(file), crlfDelay: Infinity });
-  for await (const line of rl) {
-    if (!line.includes('"type":"user"') && !line.includes('"type":"assistant"')) continue;
-    let e;
-    try { e = JSON.parse(line); } catch { continue; }
+  for await (const e of events) {
     if (e.type !== "user" && e.type !== "assistant") continue;
     const t = Date.parse(e.timestamp);
     if (Number.isNaN(t)) continue;
@@ -318,27 +298,29 @@ async function parseFile(R, file, side, seen) {
   ts.sort((a, b) => a - b);
   for (const t of ts) R.activeDays.add(localDay(t));
   const cwd = Object.entries(cwdCount).sort((a, b) => b[1] - a[1])[0]?.[0] || null;
-  R.sessions.push({ id: path.basename(file, ".jsonl"), start: ts[0], end: ts.at(-1), minutes, prompts, cwd, ts });
+  R.sessions.push({ id, start: ts[0], end: ts.at(-1), minutes, prompts, cwd, ts });
 }
 
-export async function collectTranscripts({ year, log = () => {} }) {
-  const R = newRaw(year);
-  const { main, side } = findTranscripts();
+// tool: one of src/tools (Claude Code by default)
+export async function collectTranscripts({ year, log = () => {}, tool = claudeTool }) {
+  const R = newRaw(year, tool);
+  const { main, side } = tool.find();
   R.files.main = main.length;
   R.files.side = side.length;
   for (const f of [...main, ...side]) { try { R.files.bytes += fs.statSync(f).size; } catch {} }
   for (const f of main) R.files.mainIds.add(path.basename(f, ".jsonl"));
-  log(`Reading ${main.length.toLocaleString()} session logs and ${side.length.toLocaleString()} sub-agent logs (${(R.files.bytes / 1e9).toFixed(1)} GB)...`);
+  const gb = R.files.bytes / 1e9, size = gb >= 0.1 ? ` (${gb.toFixed(1)} GB)` : R.files.bytes >= 1e6 ? ` (${Math.round(R.files.bytes / 1e6)} MB)` : "";
+  log(`Reading ${main.length.toLocaleString()} ${tool.app} session logs${side.length ? ` and ${side.length.toLocaleString()} ${tool.sideLabel || "sub-agent logs"}` : ""}${size}...`);
   const seen = { uuids: new Set(), msgIds: new Set() };
   let done = 0, lastPct = -1;
   const all = [...main.map((f) => [f, false]), ...side.map((f) => [f, true])];
   for (const [f, isSide] of all) {
-    try { await parseFile(R, f, isSide, seen); } catch (err) { log(`  skipped ${path.basename(f)}: ${err.message}`); }
+    try { await parseEvents(R, tool.events(f), { id: path.basename(f).replace(/\.[a-z]+$/i, ""), side: isSide, seen }); } catch (err) { log(`  skipped ${path.basename(f)}: ${err.message}`); }
     done++;
     const pct = Math.floor((done / all.length) * 10);
     if (pct !== lastPct) { lastPct = pct; log(`  ${pct * 10}%`); }
   }
-  // which of the files Claude made are still on this computer, and how big they are now
+  // which of the files the assistant made are still on this computer, and how big they are now
   for (const f of R.created.keys()) {
     try { const st = fs.statSync(f); if (st.isFile()) { R.createdOnDisk.files++; R.createdOnDisk.bytes += st.size; } } catch {}
   }

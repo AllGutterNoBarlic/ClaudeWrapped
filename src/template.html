@@ -404,6 +404,13 @@ const note = (s) => `<p class="note">${s}</p>`;
 const more = (label, title, html) => ({ label, title, html });
 const trunc = (s, n) => (s.length > n ? s.slice(0, n - 1) + "…" : s);
 
+// Which assistant this year was with: Claude Code unless the stats came from another tool's logs.
+const TL = W.meta.tool || { id: "claude", ai: "Claude", app: "Claude Code" };
+const AI = esc(TL.ai), APP = esc(TL.app), SLUG = String(TL.id || "claude").replace(/[^a-z0-9-]/gi, "");
+const ai = (s) => String(s).replace(/Claude/g, TL.ai); // privacy.mjs names Claude; say the right assistant
+document.title = `${TL.ai} Wrapped`;
+document.querySelector("main.stage")?.setAttribute("aria-label", `${TL.ai} Wrapped`);
+
 const TOOL_NICK = { Bash: "terminal goblin", PowerShell: "Windows wizardry", Read: "reading the manual", Edit: "tiny surgeries", MultiEdit: "many tiny surgeries", Write: "brand-new files", Grep: "ctrl+F energy", Glob: "finding things", Agent: "hiring interns", Task: "hiring interns", WebSearch: "googling it", WebFetch: "reading the internet", MCP: "plugins & connectors", TodoWrite: "making lists", TaskCreate: "making lists", TaskUpdate: "updating lists", ToolSearch: "looking for tools", Workflow: "summoning a squad", SendUserFile: "sending you stuff", Monitor: "watching things", Skill: "using skills", AskUserQuestion: "asking you", NotebookEdit: "notebook doodles", Artifact: "making pages" };
 const GIT_QUIP = { status: "Checking if anything changed, like refreshing your inbox.", diff: "Staring at what changed. Then staring again.", add: "Staging things. Very theatrical.", log: "Reading its own diary.", commit: "Committing. More than some people.", push: "Shipping it. Bravely.", checkout: "Switching branches like outfits.", show: "Show and tell, but for code." };
 
@@ -416,15 +423,15 @@ const firstLabel = W.meta.firstDay ? dateLong(W.meta.firstDay) : "January";
 const perDay = T.prompts / Math.max(1, T.activeDays);
 
 add({ id: "intro", bg: C.clay, fg: C.ink, ac: C.paper, html: `
-  <div class="kicker">claude wrapped · ${W.meta.year}</div>
+  <div class="kicker">${AI.toLowerCase()} wrapped · ${W.meta.year}${TL.experimental ? " · experimental" : ""}</div>
   <div class="intro-year">${W.meta.year}</div>
-  <h1 class="display xxl">${W.meta.name ? esc(W.meta.name) + ", your" : "Your"} year with Claude was <em>a&nbsp;lot.</em></h1>
+  <h1 class="display xxl">${W.meta.name ? esc(W.meta.name) + ", your" : "Your"} year with ${AI} was <em>a&nbsp;lot.</em></h1>
   <p class="lede">Since ${firstLabel}. Let's look at the damage.</p>
   <div class="hint">tap to start →</div>` });
 
 add({ id: "prompts", bg: C.ink, fg: C.paper, ac: C.lime, html: `
   <div class="kicker">// the texts</div>
-  <p class="pre">You sent Claude</p>
+  <p class="pre">You sent ${AI}</p>
   <div class="bubble me"><div class="mega">${num(T.prompts)}</div></div>
   <p class="post" style="align-self:flex-end">messages.</p>
   <div class="bubble them">That's about ${fmt(perDay)} a day. ${perDay >= 40 ? "Clingy. Cute, though." : perDay >= 15 ? "Do I get weekends off?" : "Very healthy of you."}</div>
@@ -457,7 +464,7 @@ add({ id: "prompts", bg: C.ink, fg: C.paper, ac: C.lime, html: `
       <ul class="equals">
         <li><span>=</span><span>Shrek, ${fmt(T.hours / 1.5)} times back to back.</span></li>
         <li><span>=</span><span>${fmt(T.hours / 8)} workdays, if you believe in those.</span></li>
-        ${jobs >= 0.25 ? `<li><span>=</span><span>A full-time job is about 2,080 hours a year. You did ${Math.round(jobs * 100)}% of one with Claude.</span></li>` : ""}
+        ${jobs >= 0.25 ? `<li><span>=</span><span>A full-time job is about 2,080 hours a year. You did ${Math.round(jobs * 100)}% of one with ${AI}.</span></li>` : ""}
         <li><span>=</span><span>Longest session: ${durLabel(W.sessions.longestMinutes)}${W.sessions.longestStart ? ` (it started ${esc(W.sessions.longestStart)})` : ""}.</span></li>
       </ul>
       ${note("Sessions running side by side count separately.")}`) });
@@ -469,7 +476,7 @@ add({ id: "prompts", bg: C.ink, fg: C.paper, ac: C.lime, html: `
   const pinSide = ph <= 2 ? "l" : ph >= 21 ? "r" : "";
   const bars = TM.hour.map((v, h) => `<i class="${h === ph ? "peak" : isNight(h) ? "night" : ""}" style="--h:${Math.max(2, (100 * v) / max)}%">${h === ph ? `<b class="pin ${pinSide}">${TM.peakHourLabel}</b>` : ""}</i>`).join("");
   const cap = TM.nightPct >= 20 ? `<b>${TM.nightPct}%</b> after dark (10 PM – 5 AM)` : TM.morningPct >= 30 ? `<b>${TM.morningPct}%</b> before 9 AM. You and the birds.` : "Mostly daytime. We love that for you.";
-  const quip = TM.nightPct >= 35 ? "Normal people were asleep. Claude wasn't. Neither were you."
+  const quip = TM.nightPct >= 35 ? `Normal people were asleep. ${AI} wasn't. Neither were you.`
     : TM.morningPct >= 30 ? "You and the birds, terrorizing the morning." : "A respectable, daytime relationship. Boring. We love that for you.";
   add({ id: "clock", bg: C.night, fg: C.paper, ac: C.sun, html: `
     <div class="kicker">// the clock</div>
@@ -521,7 +528,7 @@ add({ id: "prompts", bg: C.ink, fg: C.paper, ac: C.lime, html: `
   add({ id: "calendar", bg: C.mint, fg: C.ink, ac: C.paper, html: `
     <div class="kicker">// every single day</div>
     <div class="mega mid">${num(T.activeDays)}</div>
-    <p class="post">${plural(T.activeDays, "day")} with Claude.${every ? ` <span class="stamp verdict">${every}</span>` : ""}</p>
+    <p class="post">${plural(T.activeDays, "day")} with ${AI}.${every ? ` <span class="stamp verdict">${every}</span>` : ""}</p>
     <div role="img" aria-label="Activity calendar" style="display:grid;gap:10px">${grids}</div>
     <div class="legend"><span>less</span><i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i><span>more</span>${traces ? `<span class="gap"></span><i class="trace"></i><span>git/file traces</span>` : ""}</div>
     ${b ? `<p class="lede"><span class="ring"></span>Busiest: <b>${dayShort(b.date)}</b>, ${fmt(b.prompts)} prompts.</p>` : ""}`,
@@ -531,7 +538,7 @@ add({ id: "prompts", bg: C.ink, fg: C.paper, ac: C.lime, html: `
         <div><span>current streak</span><b>${s.current} ${plural(s.current, "day")}</b><small>${s.current >= 7 ? "don't you dare break it" : s.current ? "keep it going" : "it's never too late"}</small></div>
       </div>
       ${b ? `<p class="lede">Busiest day: <b>${esc(b.label)}</b>, ${fmt(b.prompts)} prompts. What happened?</p>` : ""}
-      ${traces ? note("Outlined squares are days found only in git commits or file changes, from before Claude Code's logs begin.") : ""}`) });
+      ${traces ? note(`Outlined squares are days found only in git commits or file changes, from before ${APP}'s logs begin.`) : ""}`) });
 }
 
 if (WD.calendar) {
@@ -552,7 +559,7 @@ if (WD.calendar) {
   }
   const extra = `
     ${c.angel.length ? `<div class="facts">${c.angel.map((a) => `<div><span>prompts at ${a.label}</span><b>×${fmt(a.count)}</b><small>${a.quip}</small></div>`).join("")}</div>` : ""}
-    ${c.holidays.length ? `<h4>Holidays you spent with Claude</h4><div class="chips2">${c.holidays.map((h) => `<span>${esc(h.name)}${h.prompts ? ` <small>×${fmt(h.prompts)}</small>` : ""}</span>`).join("")}</div>` : ""}
+    ${c.holidays.length ? `<h4>Holidays you spent with ${AI}</h4><div class="chips2">${c.holidays.map((h) => `<span>${esc(h.name)}${h.prompts ? ` <small>×${fmt(h.prompts)}</small>` : ""}</span>`).join("")}</div>` : ""}
     <ul class="equals">
       ${c.moonsSoFar ? `<li><span>🌕</span><span>Online for ${c.fullMoons} of ${c.moonsSoFar} full moons. ${c.fullMoons / c.moonsSoFar >= 0.5 ? "Werewolf behavior." : "Mostly human."}</span></li>` : ""}
       ${c.friday13.length ? `<li><span>🔪</span><span>Coded on Friday the 13th (${c.friday13.map((f) => esc(f.date)).join(", ")}). Brave.</span></li>` : ""}
@@ -569,14 +576,14 @@ if (WD.calendar) {
   add({ id: "tokens", bg: C.cobalt, fg: C.paper, ac: C.lime, html: `
     <div class="kicker">// tokens</div>
     <div class="mega">${num(tk.total, "compact")}</div>
-    <p class="post">tokens through Claude's brain.</p>
-    ${tk.total ? `<div class="marks" role="img" aria-label="${rr} of every 100 tokens were Claude re-reading">${'<i class="on"></i>'.repeat(rr)}${"<i></i>".repeat(100 - rr)}</div>
+    <p class="post">tokens through ${AI}'s brain.</p>
+    ${tk.total ? `<div class="marks" role="img" aria-label="${rr} of every 100 tokens were ${AI} re-reading">${'<i class="on"></i>'.repeat(rr)}${"<i></i>".repeat(100 - rr)}</div>
     <div class="split-key"><span>${rr}% re-read. Goldfish energy.</span><span>${100 - rr}% new</span></div>` : ""}
     ${deco("blob", "width:300px;height:300px;left:-120px;bottom:-140px")}`,
     more: more("Where they went", "Tokens", `
       <ul class="equals">
-        <li><span>=</span><span>Claude wrote you about ${compact(tk.words)} words. That's <b>${tk.warAndPeace}</b> copies of <i>War and Peace</i>, with more semicolons.</span></li>
-        <li><span>=</span><span>${rr}% of it was Claude re-reading stuff it had already read.</span></li>
+        <li><span>=</span><span>${AI} wrote you about ${compact(tk.words)} words. That's <b>${tk.warAndPeace}</b> copies of <i>War and Peace</i>, with more semicolons.</span></li>
+        <li><span>=</span><span>${rr}% of it was ${AI} re-reading stuff it had already read.</span></li>
         ${tk.thinkingHours ? `<li><span>=</span><span>It spent ${fmt(tk.thinkingHours)} hours just… thinking. Hmm.</span></li>` : ""}
       </ul>
       ${note(`${compact(tk.output)} written · ${compact(tk.input + tk.cacheWrite)} sent in fresh · ${compact(tk.cacheRead)} re-read from cache`)}`) });
@@ -618,9 +625,9 @@ if (WD.units) {
   const u = WD.units;
   const lines = [
     W.tokens.total && `<li><span>🍚</span><span>Every token as a grain of rice: <b>${fmt(u.riceTonnes)} ${plural(u.riceTonnes, "tonne")}</b> of rice.${u.whales >= 1 ? ` As heavy as ${u.whales} blue ${plural(u.whales, "whale")}.` : ""}</span></li>`,
-    u.walkKm && `<li><span>🚶</span><span>If you'd walked the whole time you were with Claude: <b>${fmt(u.walkKm)} km</b>.${u.earthPct >= 1 ? ` That's ${u.earthPct}% of the way around the Earth.` : ""}</span></li>`,
-    u.talkHours && `<li><span>🗣️</span><span>Everything Claude wrote you, read out loud: <b>${u.talkHours >= 48 ? fmt(u.talkHours / 24) + " days" : fmt(u.talkHours) + " hours"}</b> of nonstop talking.</span></li>`,
-    u.linesKm && `<li><span>📏</span><span>Every line Claude typed on a 10 cm strip of paper, end to end: <b>${fmt(u.linesKm)} km</b>.${u.marathons >= 1 ? ` That's ${u.marathons} ${plural(u.marathons, "marathon")}.` : ""}</span></li>`,
+    u.walkKm && `<li><span>🚶</span><span>If you'd walked the whole time you were with ${AI}: <b>${fmt(u.walkKm)} km</b>.${u.earthPct >= 1 ? ` That's ${u.earthPct}% of the way around the Earth.` : ""}</span></li>`,
+    u.talkHours && `<li><span>🗣️</span><span>Everything ${AI} wrote you, read out loud: <b>${u.talkHours >= 48 ? fmt(u.talkHours / 24) + " days" : fmt(u.talkHours) + " hours"}</b> of nonstop talking.</span></li>`,
+    u.linesKm && `<li><span>📏</span><span>Every line ${AI} typed on a 10 cm strip of paper, end to end: <b>${fmt(u.linesKm)} km</b>.${u.marathons >= 1 ? ` That's ${u.marathons} ${plural(u.marathons, "marathon")}.` : ""}</span></li>`,
     u.tweets && `<li><span>🐦</span><span>Your prompts as tweets: <b>${fmt(u.tweets)}</b>. A thread for the ages. 🧵 1/${fmt(u.tweets)}</span></li>`,
   ].filter(Boolean);
   let hero = "", rice = "";
@@ -635,7 +642,7 @@ if (WD.units) {
       rice += `<i style="left:${(x * 104 - 2).toFixed(1)}%;bottom:${(r() * hmax * 94 - 4).toFixed(1)}%;--r:${Math.floor(r() * 180)}deg"></i>`;
     }
   } else if (u.walkKm) {
-    hero = `<div class="mega">${num(u.walkKm)}</div><p class="post">kilometers.</p><p class="lede">If you'd walked the whole time you were with Claude.</p>`;
+    hero = `<div class="mega">${num(u.walkKm)}</div><p class="post">kilometers.</p><p class="lede">If you'd walked the whole time you were with ${AI}.</p>`;
   }
   if (hero) add({ id: "units", bg: C.paper, fg: C.ink, ac: C.cobalt, cls: rice ? "top" : "", html: `
     <div class="kicker">// in other units</div>
@@ -658,20 +665,20 @@ if (W.models.length) {
     <h2 class="display xl fit"><span class="ac">${esc(m[0].name)}</span></h2>
     <p class="post">carried the team: ${m[0].share}% of replies.</p>
     <div class="ribbon" role="img" aria-label="Share of replies by model">${segs.map((x, i) => `<i style="flex:${Math.max(x.share, 1)};background:${col(x, i)}"></i>`).join("")}</div>
-    <p class="key">${m.length} ${plural(m.length, "Claude")} answered you</p>
+    <p class="key">${m.length} ${m.length === 1 ? AI : esc(pluralWord(TL.ai))} answered you</p>
     <ul class="mkey">${segs.map((x, i) => `<li><i style="background:${col(x, i)}"></i><span>${esc(x.name)}</span><span>${x.share}%</span></li>`).join("")}</ul>`,
-    more: rest.length ? more("All models", "The lineup", `<div class="bars">${m.map((x) => bar(esc(x.name), (100 * x.share) / m[0].share, `${x.share}%`)).join("")}</div>${note("Share of Claude's replies, by model.")}`) : null });
+    more: rest.length ? more("All models", "The lineup", `<div class="bars">${m.map((x) => bar(esc(x.name), (100 * x.share) / m[0].share, `${x.share}%`)).join("")}</div>${note(`Share of ${AI}'s replies, by model.`)}`) : null });
 }
 
 {
   const tools = CW.tools, max = tools[0]?.count || 1;
   const cmd = CW.commands[0], sub = CW.gitSubs[0];
   add({ id: "tools", bg: C.lime, fg: C.ink, ac: C.ink, html: `
-    <div class="kicker">// claude's toolbelt</div>
+    <div class="kicker">// ${AI.toLowerCase()}'s toolbelt</div>
     <div class="mega">${num(CW.toolCalls, "compact")}</div>
     <p class="post">tool calls.</p>
     ${tools.length ? `<div class="bars big">${tools.slice(0, 3).map((t) => bar(esc(t.name), (100 * t.count) / max, compact(t.count), TOOL_NICK[t.name] || "")).join("")}</div>` : ""}`,
-    more: tools.length > 3 || cmd ? more("Full toolkit", "Claude's toolbelt", `
+    more: tools.length > 3 || cmd ? more("Full toolkit", `${AI}'s toolbelt`, `
       <div class="bars small">${tools.slice(0, 10).map((t) => bar(esc(t.name), (100 * t.count) / max, fmt(t.count), TOOL_NICK[t.name] || "")).join("")}</div>
       ${cmd ? `<p class="lede">Favorite command: <code>${esc(cmd.name)}</code> ×${fmt(cmd.count)}.</p>` : ""}
       ${sub ? `<p class="lede">Favorite move: <code>git ${esc(sub.name)}</code> ×${fmt(sub.count)}. ${GIT_QUIP[sub.name] || ""}</p>` : ""}
@@ -704,20 +711,21 @@ if (WD.danger) {
     more: more("Full incident report", "Incident report", `
       <ul class="ledger">${rows.join("")}</ul>
       ${d.port ? `<p class="lede">Favorite port: <code>localhost:${esc(d.port.port)}</code>, ×${fmt(d.port.count)}. Basically home.</p>` : ""}
-      ${note("Commands Claude ran and code it wrote for you. Nobody got hurt. Probably.")}`) });
+      ${note(`Commands ${AI} ran and code it wrote for you. Nobody got hurt. Probably.`)}`) });
 }
 
 if (W.code.linesTyped) {
   const k = W.code, m = k.stackMeters;
-  const compare = m >= 330 ? "Taller than the Eiffel Tower." : m >= 11 ? `About ${Math.round(m / 5.5)} giraffes.` : m >= 5.5 ? "Taller than a giraffe." : m >= 1.8 ? "Taller than you, probably." : m >= 0.9 ? "Waist high." : "Knee high. Cute.";
+  const compare = m >= 330 ? "Taller than the Eiffel Tower." : m >= 11 ? `About ${Math.round(m / 5.5)} giraffes.` : m >= 5.5 ? "Taller than a giraffe." : m >= 1.8 ? "Taller than you, probably." : m >= 0.9 ? "Waist high." : m >= 0.3 ? "Knee high. Cute." : m >= 0.02 ? "About as thick as a sandwich." : "Thinner than a pancake.";
+  const mm = k.pages * 0.1, height = m >= 1 ? `${m} m` : mm >= 10 ? `${Math.round(mm / 10)} cm` : `${Math.max(1, Math.round(mm))} mm`; // 0.1 mm a page
   const langs = k.languages.slice(0, 4), other = Math.max(0, 100 - langs.reduce((a, l) => a + l.share, 0));
   const lc = [C.paper, C.sun, C.sky, C.ink];
   const lmax = k.languages[0]?.lines || 1;
   add({ id: "code", bg: C.tomato, fg: C.ink, ac: C.paper, html: `
     <div class="kicker">// the code</div>
-    <p class="pre">Claude wrote</p>
+    <p class="pre">${AI} wrote</p>
     <div class="mega">${num(k.linesTyped, "compact")}</div>
-    <p class="post">lines. Printed: a ${m} m stack. ${compare}</p>
+    <p class="post">lines. Printed: a ${height} stack. ${compare}</p>
     ${langs.length ? `<div class="ream" role="img" aria-label="Lines by language">${langs.map((l, i) => `<i style="flex:${l.share};background:${lc[i]}"></i>`).join("")}${other > 1 ? `<i style="flex:${other};background:rgba(20,20,20,.3)"></i>` : ""}</div>
     <ul class="lkey">${langs.map((l, i) => `<li><i style="background:${lc[i]}"></i>${esc(l.name)} ${Math.round(l.share)}%</li>`).join("")}</ul>` : ""}`,
     more: more("Languages & files", "The code", `
@@ -747,8 +755,8 @@ if (W.files && (W.files.created || W.files.folders)) {
     <div class="mega">${num(fo.bytes, "bytes")}</div>
     <p class="post">of project folders. ${fmt(fo.files)} ${plural(fo.files, "file")}.</p>` : `
     <div class="mega">${num(f.created)}</div>
-    <p class="post">${plural(f.created, "file")} Claude made from scratch.</p>`;
-  const lede = fo && f.created ? `Claude made <b>${fmt(f.created)}</b> of the files itself, ${sizeLabel(f.bytes)} worth.` : `<b>${sizeLabel(f.bytes)}</b> of brand-new code and text.`;
+    <p class="post">${plural(f.created, "file")} ${AI} made from scratch.</p>`;
+  const lede = fo && f.created ? `${AI} made <b>${fmt(f.created)}</b> of the files itself, ${sizeLabel(f.bytes)} worth.` : `<b>${sizeLabel(f.bytes)}</b> of brand-new code and text.`;
   add({ id: "files", bg: C.cobalt, fg: C.paper, ac: C.lime, html: `
     <div class="kicker">// the files</div>
     ${hero}
@@ -762,15 +770,15 @@ if (W.files && (W.files.created || W.files.folders)) {
         <div><span>project folders</span><b>${fmt(fo.folders)}</b><small>${fmt(fo.files)} files in all</small></div>
         <div><span>biggest single file</span><b>${sizeLabel(fo.biggestFile)}</b><small>all in one file</small></div>
       </div>` : ""}
-      ${f.created ? `<h4>What Claude made</h4>
+      ${f.created ? `<h4>What ${AI} made</h4>
       <div class="facts">
-        <div><span>made from scratch</span><b>${fmt(f.created)}</b><small>${sizeLabel(f.bytes)} as Claude wrote them</small></div>
+        <div><span>made from scratch</span><b>${fmt(f.created)}</b><small>${sizeLabel(f.bytes)} as ${AI} wrote them</small></div>
         <div><span>still on this computer</span><b>${fmt(d.files)}</b><small>${sizeLabel(d.bytes)} now, edits and all</small></div>
         <div><span>gone or elsewhere</span><b>${fmt(Math.max(0, f.created - d.files))}</b><small>deleted, moved, or made somewhere else</small></div>
         <div><span>biggest in one go</span><b>${sizeLabel(f.biggest)}</b><small>one file, one write</small></div>
       </div>
       ${f.types.length ? `<div class="bars small">${f.types.map((t) => bar(esc(t.name), (100 * t.bytes) / tmax, sizeLabel(t.bytes))).join("")}</div>` : ""}` : ""}
-      ${note(`${fo ? `Project folders are counted the way a folder's Properties window would, as they are today, ${fo.folders} of them${fo.partial ? ". They're so big the count stopped early, so the real total is bigger" : ""}. ` : ""}Claude's own files are the ones it created with its Write tool. A file made in a cloud session or on another computer can't be found here, so it shows up as gone.`)}`) });
+      ${note(`${fo ? `Project folders are counted the way a folder's Properties window would, as they are today, ${fo.folders} of them${fo.partial ? ". They're so big the count stopped early, so the real total is bigger" : ""}. ` : ""}${AI}'s own files are the ones it created from scratch. A file made in a cloud session or on another computer can't be found here, so it shows up as gone.`)}`) });
 }
 
 if (W.files && W.files.folders && W.files.folders.top && W.files.folders.top.length && W.files.folders.bottom && W.files.folders.bottom.length) {
@@ -878,51 +886,51 @@ if (W.projects.count) {
   const items = [];
   const it = (n, big, label, quip) => { if (n > 0) items.push(`<div><b>${big}</b><span>${label}</span><small>${quip}</small></div>`); };
   const sp = Y.shortTop[0], manners = Y.please + Y.thanks;
-  it(Y.interrupts, fmt(Y.interrupts), "times you cut Claude off", "Rude. Effective.");
-  it(Y.swears, fmt(Y.swears), `swears${Y.swearTop ? ` (fave: ${censor(Y.swearTop)})` : ""}`, "Claude has heard things.");
-  it(Y.caps, fmt(Y.caps), "ALL-CAPS PROMPTS", "Claude heard you the first time.");
+  it(Y.interrupts, fmt(Y.interrupts), `times you cut ${AI} off`, "Rude. Effective.");
+  it(Y.swears, fmt(Y.swears), `swears${Y.swearTop ? ` (fave: ${censor(Y.swearTop)})` : ""}`, `${AI} has heard things.`);
+  it(Y.caps, fmt(Y.caps), "ALL-CAPS PROMPTS", `${AI} heard you the first time.`);
   it(Y.images, fmt(Y.images), "screenshots pasted", "Worth a thousand tokens each.");
   it(Y.frustrated, fmt(Y.frustrated), `"still not working" moments`, "We've all been there.");
   it(Y.bangs, fmt(Y.bangs), "exclamation marks!!!", "So much enthusiasm!!");
   it(Y.questions, fmt(Y.questions), "questions asked", "Curious little guy.");
   it(Y.lol, fmt(Y.lol), "lols and hahas", "At least you had fun.");
-  it(Y.avgLength, fmt(Y.avgLength), "characters per prompt", Y.avgLength < 120 ? "A person of few words." : "You write essays. Claude reads them.");
+  it(Y.avgLength, fmt(Y.avgLength), "characters per prompt", Y.avgLength < 120 ? "A person of few words." : `You write essays. ${AI} reads them.`);
   if (Y.shortTop[1]) it(Y.shortTop[1].count, `"${esc(trunc(Y.shortTop[1].text, 14))}" ×${fmt(Y.shortTop[1].count)}`, "runner-up catchphrase", "So close.");
   const words = Y.topWords.length ? `<h4>Your most-used words</h4><div class="chips2">${Y.topWords.map((w) => `<span>${esc(w.word)} <small>×${fmt(w.count)}</small></span>`).join("")}</div>` : "";
   const duo = manners ? `<div class="duo"><div><b>${fmt(Y.please)}</b><span>${plural(Y.please, "please", "pleases")}</span></div><div><b>${fmt(Y.thanks)}</b><span>${plural(Y.thanks, "thank-you")}</span></div></div>
     <p class="lede">${manners > 200 ? "When the robots rise up, you're safe." : "Manners: present."}</p>` : "";
   const hero = sp ? `<p class="pre">Your catchphrase</p><div class="sticker huge fit">"${esc(trunc(sp.text, 24))}"</div><span class="stamp big">×${fmt(sp.count)}</span>${duo}`
-    : manners ? `<p class="pre">Your manners</p>${duo}` : items.length ? `<p class="pre">How you talk to Claude</p><div class="grid8">${items.slice(0, 4).join("")}</div>` : "";
+    : manners ? `<p class="pre">Your manners</p>${duo}` : items.length ? `<p class="pre">How you talk to ${AI}</p><div class="grid8">${items.slice(0, 4).join("")}</div>` : "";
   if (hero) add({ id: "you", bg: C.sky, fg: C.ink, ac: C.ink, html: `
     <div class="kicker">// you, as a prompter</div>
     ${hero}`,
-    more: items.length || words ? more("All my habits", "How you talk to Claude", `${items.length ? `<div class="grid8">${items.join("")}</div>` : ""}${words}`) : null });
+    more: items.length || words ? more("All my habits", `How you talk to ${AI}`, `${items.length ? `<div class="grid8">${items.join("")}</div>` : ""}${words}`) : null });
 }
 
 if (WD.unfiltered) {
   const u = WD.unfiltered, items = [];
   const it = (cond, big, label, quip) => { if (cond) items.push(`<div><b>${big}</b><span>${label}</span><small>${quip}</small></div>`); };
-  it(u.nickname, u.nickname && `"${esc(u.nickname.word)}" ×${fmt(u.nickname.count)}`, "what you call Claude", "Claude is honored.");
-  it(u.why, fmt(u.why), 'prompts starting with "why"', "Claude also wonders why.");
+  it(u.nickname, u.nickname && `"${esc(u.nickname.word)}" ×${fmt(u.nickname.count)}`, `what you call ${AI}`, `${AI} is honored.`);
+  it(u.why, fmt(u.why), 'prompts starting with "why"', `${AI} also wonders why.`);
   it(u.tired, fmt(u.tired), `${plural(u.tired, "time")} you said you were tired`, "Then kept going.");
   it(u.food, u.food && `${esc(u.food.word)} ×${fmt(u.food.count)}`, "most-mentioned food", u.food && u.food.total > u.food.count ? `${fmt(u.food.total)} food mentions in all. Go eat.` : "Fuel.");
   it(u.love + u.hate, `${fmt(u.love)} / ${fmt(u.hate)}`, '"love it" / "hate it"', u.love >= u.hate ? "Mostly love. Aww." : "Mostly hate. Oof.");
   it(u.stretched, u.stretched && `"${esc(u.stretched.word)}"`, "your most stretched-out word", u.stretched && `×${fmt(u.stretched.count)}. Feelings, extended.`);
-  it(u.replyMedian, u.replyMedian, "your usual reply time", "From Claude finishing to you answering.");
-  it(u.longestBreak, u.longestBreak && `${u.longestBreak.days} ${plural(u.longestBreak.days, "day")}`, "longest break from Claude", u.longestBreak && `${esc(u.longestBreak.from)} – ${esc(u.longestBreak.to)}. Touched grass.`);
-  it(u.saidClaude, fmt(u.saidClaude), `${plural(u.saidClaude, "time")} you typed "Claude"`, "It knows its name.");
+  it(u.replyMedian, u.replyMedian, "your usual reply time", `From ${AI} finishing to you answering.`);
+  it(u.longestBreak, u.longestBreak && `${u.longestBreak.days} ${plural(u.longestBreak.days, "day")}`, `longest break from ${AI}`, u.longestBreak && `${esc(u.longestBreak.from)} – ${esc(u.longestBreak.to)}. Touched grass.`);
+  it(u.saidClaude, fmt(u.saidClaude), `${plural(u.saidClaude, "time")} you typed "${AI}"`, "It knows its name.");
   it(u.longestWord, u.longestWord && esc(u.longestWord), "longest word you typed", "Gesundheit.");
   let hero = "";
   if (u.onRead) {
-    hero = `<p class="pre">Longest you left Claude on read</p>
+    hero = `<p class="pre">Longest you left ${AI} on read</p>
       <div class="chat">
-        <div class="bubble them">Claude replied.</div>
+        <div class="bubble them">${AI} replied.</div>
         <div class="silence"><b class="fit">${esc(u.onRead.label)}</b><span>${esc(u.onRead.date)} · silence</span></div>
         <div class="bubble me" style="background:var(--paper);color:var(--ink)">You came back.</div>
       </div>
       <p class="lede">${u.replyMedian ? `You usually reply in <b>${esc(u.replyMedian)}</b>. ` : ""}It waited. It always waits.</p>`;
   } else if (u.nickname) {
-    hero = `<p class="pre">What you call Claude</p><div class="sticker huge fit">"${esc(u.nickname.word)}"</div><span class="stamp big">×${fmt(u.nickname.count)}</span><p class="lede">Claude is honored.</p>`;
+    hero = `<p class="pre">What you call ${AI}</p><div class="sticker huge fit">"${esc(u.nickname.word)}"</div><span class="stamp big">×${fmt(u.nickname.count)}</span><p class="lede">${AI} is honored.</p>`;
   }
   if (hero || items.length >= 4) add({ id: "unfiltered", bg: C.pink, fg: C.ink, ac: C.ink, html: `
     <div class="kicker">// unfiltered you</div>
@@ -946,14 +954,14 @@ if (WD.unfiltered) {
     CW.subagents ? `<li><span>·</span><span>Hired ${fmt(CW.subagents)} sub-agents to help</span></li>` : "",
   ].join("");
   add({ id: "tics", bg: C.plum, fg: C.paper, ac: C.pink, html: `
-    <div class="kicker">// claude's catchphrases</div>
-    ${phrase ? `<p class="pre">Claude said</p>
+    <div class="kicker">// ${AI.toLowerCase()}'s catchphrases</div>
+    ${phrase ? `<p class="pre">${AI} said</p>
       <div class="slips"><div class="slip">${said}</div></div>
       <div class="mega mid">${num(phrase[1])}</div>
       <p class="post">${plural(phrase[1], "time")}. ${phrase[2]}</p>`
-      : `<h2 class="display xl">Claude never once said you were absolutely right.</h2><p class="post">Respect. Or concern.</p>`}
+      : `<h2 class="display xl">${AI} never once said you were absolutely right.</h2><p class="post">Respect. Or concern.</p>`}
     ${phrase && phrase[2].endsWith("*") ? `<p class="fine">*probably</p>` : ""}`,
-    more: extra ? more("Other tics", "Claude's catchphrases", `<ul class="equals">${extra}</ul>`) : null });
+    more: extra ? more("Other tics", `${AI}'s catchphrases`, `<ul class="equals">${extra}</ul>`) : null });
 }
 
 if (WD.lastWords && (WD.lastWords.shouldWork || WD.lastWords.foundIt)) {
@@ -963,13 +971,13 @@ if (WD.lastWords && (WD.lastWords.shouldWork || WD.lastWords.foundIt)) {
   const extra = [
     sw && l.foundIt ? `<li><span>·</span><span>"Found it!" ×${fmt(l.foundIt)}. Detective mode.</span></li>` : "",
     l.actually ? `<li><span>·</span><span>Started a sentence with "Actually," ×${fmt(l.actually)}. Changed its mind a lot.</span></li>` : "",
-    l.claudeBangs ? `<li><span>·</span><span>Exclamation marks: Claude ${fmt(l.claudeBangs)}, you ${fmt(l.yourBangs)}. ${l.claudeBangs > l.yourBangs ? "It's more excited than you!" : "You're more excited than it!"}</span></li>` : "",
+    l.claudeBangs ? `<li><span>·</span><span>Exclamation marks: ${AI} ${fmt(l.claudeBangs)}, you ${fmt(l.yourBangs)}. ${l.claudeBangs > l.yourBangs ? "It's more excited than you!" : "You're more excited than it!"}</span></li>` : "",
     l.emoji ? `<li><span>·</span><span>Its favorite emoji: ${esc(l.emoji.char)} ×${fmt(l.emoji.count)}</span></li>` : "",
     l.hmm ? `<li><span>·</span><span>"Hmm" ×${fmt(l.hmm)}. Pondering.</span></li>` : "",
   ].join("");
   add({ id: "lastwords", bg: C.cobalt, fg: C.paper, ac: C.lime, html: `
     <div class="kicker">// famous last words</div>
-    <div class="bubble them big"><span class="who">Claude</span>“${head[0]}”<b>×${fmt(head[1])}</b></div>
+    <div class="bubble them big"><span class="who">${AI}</span>“${head[0]}”<b>×${fmt(head[1])}</b></div>
     ${duel ? `<div class="bubble me big"><span class="who">You</span>“still not working”<b>×${fmt(Y.frustrated)}</b></div>` : ""}
     <p class="lede">${duel ? "Do the math." : sw ? "Narrator: it did not." : "Detective mode."}</p>
     ${duel ? `<p class="key">totals for the year, not matched replies</p>` : ""}`,
@@ -991,16 +999,16 @@ if (WD.records) {
   if (r.unsupervised) {
     const n = r.unsupervised.n, groups = Math.min(12, Math.floor(n / 5)), rem = n <= 60 ? n % 5 : 0;
     const tally = "<i></i>".repeat(groups) + (rem ? `<i class="p" style="--n:${rem}"></i>` : "") + (n > 60 ? `<span>+${fmt(n - 60)}</span>` : "");
-    hero = `<p class="pre">Claude's personal best</p><div class="mega">${num(n)}</div><p class="post">tool calls in a row.</p>
+    hero = `<p class="pre">${AI}'s personal best</p><div class="mega">${num(n)}</div><p class="post">tool calls in a row.</p>
       <div class="tally" aria-hidden="true">${tally}</div>
       <p class="lede"><b>${esc(r.unsupervised.date)}</b>, without a word from you. Unsupervised.</p>`;
   } else if (r.longestReply) {
-    hero = `<p class="pre">Claude's personal best</p><div class="mega">${num(r.longestReply.words)}</div><p class="post">words in one reply.</p><p class="lede">${esc(r.longestReply.date)}. Did you read it all?</p>`;
+    hero = `<p class="pre">${AI}'s personal best</p><div class="mega">${num(r.longestReply.words)}</div><p class="post">words in one reply.</p><p class="lede">${esc(r.longestReply.date)}. Did you read it all?</p>`;
   }
   if (hero && rows.length >= 2) add({ id: "records", bg: C.lime, fg: C.ink, ac: C.ink, html: `
-    <div class="kicker">// claude's personal bests</div>
+    <div class="kicker">// ${AI.toLowerCase()}'s personal bests</div>
     ${hero}`,
-    more: more("All personal bests", "Personal records", `<ul class="records">${rows.join("")}</ul>${q ? `<div class="quote"><span>one thing Claude looked up for you</span>“${esc(q)}”</div>` : ""}`) });
+    more: more("All personal bests", "Personal records", `<ul class="records">${rows.join("")}</ul>${q ? `<div class="quote"><span>one thing ${AI} looked up for you</span>“${esc(q)}”</div>` : ""}`) });
 }
 
 {
@@ -1008,7 +1016,7 @@ if (WD.records) {
   const look = { night_owl: [C.night, C.paper, C.sun], early_bird: [C.sun, C.ink, C.tomato], middle_manager: [C.paper, C.ink, C.cobalt], mad_scientist: [C.lime, C.ink, C.plum], commit_goblin: [C.mint, C.ink, C.ink], yes_chef: [C.paper, C.ink, C.tomato], potty_mouth: [C.pink, C.ink, C.ink], royalty: [C.plum, C.paper, C.sun], marathoner: [C.tomato, C.ink, C.paper], speedrunner: [C.cobalt, C.paper, C.lime], exterminator: [C.mint, C.ink, C.ink], streak_freak: [C.tomato, C.ink, C.sun], weekend_warrior: [C.sky, C.ink, C.ink], token_furnace: [C.ink, C.paper, C.tomato], chaos_gremlin: [C.ink, C.sun, C.tomato], vibe_coder: [C.clay, C.ink, C.paper] }[a.id] || [C.clay, C.ink, C.paper];
   W._look = look;
   add({ id: "archetype", bg: look[0], fg: look[1], ac: look[2], html: `
-    <div class="kicker">// your claude personality</div>
+    <div class="kicker">// your ${AI.toLowerCase()} personality</div>
     <p class="pre">You are a…</p>
     <div class="arch-emoji" aria-hidden="true">${a.emoji}</div>
     <h1 class="display xxl ac fit">${esc(a.name)}</h1>
@@ -1021,13 +1029,15 @@ if (WD.records) {
 const opts = { layout: "simple", theme: !!W.projects.theme, words: true, weird: true };
 {
   const m = W.meta;
-  const retention = m.logsTrimmed
-    ? ` Claude Code deletes session logs ${m.cleanupDays} days after a session goes quiet, so older months were rebuilt from git and file traces${m.traceDays ? ` (${m.traceDays} days)` : ""}. Set <code>"cleanupPeriodDays": 99999</code> in your Claude Code settings so next year's is complete.`
+  const retention = m.logsTrimmed && TL.id !== "claude" ? ` ${APP} ${esc(TL.retentionTip || "deletes old logs, so the oldest months may be missing.")}`
+    : m.logsTrimmed
+    ? ` Claude Code deletes session logs ${m.cleanupDays} days after a session goes quiet, so older months were rebuilt from git and file traces${m.traceDays ? ` (${m.traceDays} days)` : ""}. Set <code>"cleanupPeriodDays": 99999</code> in your Claude Code settings, or run <code>claude-wrapped --keep-logs</code> to do it for you, so next year's is complete.`
     : "";
+  const experimental = TL.experimental ? ` ${esc(TL.experimental)}` : ""; // why this tool's numbers might be off
   add({ id: "share", bg: C.ink, fg: C.paper, ac: C.lime, ownMore: true, html: `
     <div class="kicker">// share it</div>
     <div class="share-wrap tap">
-      <canvas id="share" width="1080" height="1350" aria-hidden="true"></canvas><div class="share-frame"><img id="shareimg" alt="Your shareable Claude Wrapped image"></div>
+      <canvas id="share" width="1080" height="1350" aria-hidden="true"></canvas><div class="share-frame"><img id="shareimg" alt="Your shareable ${AI} Wrapped image"></div>
       <div class="actions"><button id="dl">Save image</button><button id="cp" class="ghost">Copy</button></div>
       <div class="actions2"><button id="custom">Customize</button>${W.meta.share ? "" : `<button id="privacy">Share page & video</button>`}<button id="again" aria-label="Replay from the start">↺ Replay</button></div>
     </div>`,
@@ -1043,7 +1053,7 @@ const opts = { layout: "simple", theme: !!W.projects.theme, words: true, weird: 
       </div>
       <h4>About your data</h4>
       ${W.meta.share ? note("This is a share copy. Its owner chose what to leave out, and those parts aren't in this file at all.")
-        : note(`Made on your computer from your local Claude Code history. Nothing was uploaded.${retention}`)}`) });
+        : note(`Made on your computer from your local ${APP} history. Nothing was uploaded.${experimental}${retention}`)}`) });
 }
 
 // ---------- privacy check: choose what a share copy leaves out ----------
@@ -1058,10 +1068,10 @@ const PRIVACY_SHEET = more("Share page & video", "Before you share", () => `
   <p class="lede">Tick what friends can see. Cards with your own words or project names start unticked. Unticked cards are left out of the copy, the image and the video, and so are any names or words on them.</p>
   <ul class="audit">
     ${W.meta.name ? `<li><label><input type="checkbox" data-keep="name" ${hideName ? "" : "checked"}><span><b>Your name</b><small>on the first card and the image</small></span></label></li>` : ""}
-    ${SHARE_CARDS.filter((c) => cards.some((k) => k.id === c.id)).map((c) => `<li><label><input type="checkbox" data-keep="${c.id}" ${hideSet.has(c.id) ? "" : "checked"}><span><b>${esc(c.title)}</b><small>${esc(c.shows)}</small></span>${c.personal ? "<em>personal</em>" : ""}</label></li>`).join("")}
+    ${SHARE_CARDS.filter((c) => cards.some((k) => k.id === c.id)).map((c) => `<li><label><input type="checkbox" data-keep="${c.id}" ${hideSet.has(c.id) ? "" : "checked"}><span><b>${esc(ai(c.title))}</b><small>${esc(ai(c.shows))}</small></span>${c.personal ? "<em>personal</em>" : ""}</label></li>`).join("")}
   </ul>
   <h4>Always left out</h4>
-  ${note(ALWAYS_LEFT_OUT)}
+  ${note(esc(ai(ALWAYS_LEFT_OUT)))}
   <div class="actions"><button id="savecopy">Save share copy</button><button id="makevideo" class="ghost">${videoLabel()}</button></div>
   <p class="note" id="auditsum" aria-live="polite">${auditSum()}</p>
   ${note("The copy is a single web page. Send it like a photo; it opens in any browser. The video is an upright MP4 for stories, made in this browser from the same ticked cards.")}`);
@@ -1257,7 +1267,7 @@ const contrast = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y
 const readableOn = (band, picks) => picks.find((p) => contrast(band, p) >= 4.5) || [...picks].sort((p, q) => contrast(band, q) - contrast(band, p))[0];
 function weirdFact() {
   const lw = WD.lastWords, wc = WD.calendar;
-  if (shown("lastwords") && lw?.shouldWork >= 25) return `Claude said "This should work now" ×${fmt(lw.shouldWork)}`;
+  if (shown("lastwords") && lw?.shouldWork >= 25) return `${TL.ai} said "This should work now" ×${fmt(lw.shouldWork)}`;
   if (!shown("weird-days")) return null;
   if (wc?.unhinged?.prompts >= 40) return `Most unhinged hour: ${fmt(wc.unhinged.prompts)} prompts in 60 minutes`;
   if (wc?.fullMoons >= 3) return `Online for ${wc.fullMoons} of ${wc.moonsSoFar} full moons`;
@@ -1276,18 +1286,18 @@ function drawBackdrop(ctx, Wd, H, bg, fg, a) {
 }
 function drawHeader(ctx, fg, X) {
   ctx.fillStyle = fg; ctx.textBaseline = "alphabetic";
-  ctx.font = `700 30px ${FONTS.mono}`; ctx.fillText(`CLAUDE WRAPPED ${W.meta.year}`, X, 104);
+  ctx.font = `700 30px ${FONTS.mono}`; ctx.fillText(`${TL.ai.toUpperCase()} WRAPPED ${W.meta.year}`, X, 104);
   if (W.meta.name && !hideName) { ctx.globalAlpha = 0.7; ctx.fillText(W.meta.name, X, 146); ctx.globalAlpha = 1; }
 }
 function drawFooter(ctx, fg, X, H) {
   ctx.fillStyle = fg; ctx.globalAlpha = 0.6; ctx.font = `600 24px ${FONTS.mono}`;
-  ctx.fillText("made with ClaudeWrapped · counted locally, nothing uploaded", X, H - 52); ctx.globalAlpha = 1;
+  ctx.fillText(TL.id === "claude" ? "made with ClaudeWrapped · counted locally, nothing uploaded" : "counted on my computer · nothing uploaded", X, H - 52); ctx.globalAlpha = 1;
 }
 // Simple: who you are, your real hourly skyline, three numbers and a line or two.
 function drawSimple(ctx, Wd, H, X, bg, fg, ac, a) {
   drawBackdrop(ctx, Wd, H, bg, fg, a); drawHeader(ctx, fg, X);
   ctx.font = `150px "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif`; ctx.fillText(a.emoji, X - 6, 330);
-  ctx.globalAlpha = 0.75; ctx.font = `700 28px ${FONTS.mono}`; ctx.fillText("MY CLAUDE PERSONALITY", X, 386); ctx.globalAlpha = 1;
+  ctx.globalAlpha = 0.75; ctx.font = `700 28px ${FONTS.mono}`; ctx.fillText(`MY ${TL.ai.toUpperCase()} PERSONALITY`, X, 386); ctx.globalAlpha = 1;
   ctx.fillStyle = ac; fit(ctx, a.name.toUpperCase(), Wd - 2 * X, 136, 900, FONTS.display); ctx.fillText(a.name.toUpperCase(), X - 4, 510);
   // skyline
   const top = 646, ch = 230, bw = (Wd - 2 * X) / 24, max = Math.max(...TM.hour, 1), ph = TM.peakHour;
@@ -1333,7 +1343,7 @@ function drawSimple(ctx, Wd, H, X, bg, fg, ac, a) {
 function drawFull(ctx, Wd, H, X, bg, fg, ac, a) {
   drawBackdrop(ctx, Wd, H, bg, fg, a); drawHeader(ctx, fg, X);
   ctx.font = `120px "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif`; ctx.fillText(a.emoji, X - 6, 300);
-  ctx.font = `800 34px ${FONTS.body}`; ctx.fillText("My Claude personality:", X, 368);
+  ctx.font = `800 34px ${FONTS.body}`; ctx.fillText(`My ${TL.ai} personality:`, X, 368);
   ctx.fillStyle = ac; fit(ctx, a.name.toUpperCase(), Wd - 2 * X, 140, 900, FONTS.display); ctx.fillText(a.name.toUpperCase(), X - 4, 490);
   ctx.fillStyle = fg; ctx.font = `600 32px ${FONTS.body}`;
   let y = wrap(ctx, a.line, X, 548, Wd - 2 * X, 42, 2) + 22;
@@ -1352,9 +1362,9 @@ function drawFull(ctx, Wd, H, X, bg, fg, ac, a) {
   if (opts.theme && shown("projects") && W.projects.theme) facts.push(`${W.projects.count} projects, recurring theme: ${W.projects.theme.word.toUpperCase()} ×${W.projects.theme.count}`);
   else if (W.projects.count) facts.push(`${W.projects.count} projects`);
   if (opts.words && shown("you") && Y.shortTop[0]) facts.push(`My catchphrase: "${Y.shortTop[0].text}" ×${fmt(Y.shortTop[0].count)}`);
-  if (W.claude.absRight >= 25) facts.push(`Claude said "You're absolutely right" ×${fmt(W.claude.absRight)}`);
-  else if (W.claude.letMe) facts.push(`Claude said "Let me…" ×${fmt(W.claude.letMe)}`);
-  if (CW.tools[0]) facts.push(`Claude's favorite tool: ${CW.tools[0].name} ×${compact(CW.tools[0].count)}`);
+  if (W.claude.absRight >= 25) facts.push(`${TL.ai} said "You're absolutely right" ×${fmt(W.claude.absRight)}`);
+  else if (W.claude.letMe) facts.push(`${TL.ai} said "Let me…" ×${fmt(W.claude.letMe)}`);
+  if (CW.tools[0]) facts.push(`${TL.ai}'s favorite tool: ${CW.tools[0].name} ×${compact(CW.tools[0].count)}`);
   ctx.font = `700 31px ${FONTS.body}`;
   for (const f of facts.slice(0, 4)) {
     if (y > H - 170) break;
@@ -1515,7 +1525,7 @@ let hostSave = null;
 if (window.claude && typeof window.claude.use === "function") window.claude.use("downloads").then((d) => { hostSave = d; }, () => {});
 const framed = (() => { try { return window.self !== window.top; } catch { return true; } })();
 $("dl").onclick = async () => {
-  const blob = await shareBlob(), filename = `claude-wrapped-${W.meta.year}.png`;
+  const blob = await shareBlob(), filename = `${SLUG}-wrapped-${W.meta.year}.png`;
   if (hostSave) {
     try { await hostSave.save({ filename, data: blob }); toast("Saved. Go post it."); }
     catch (e) { if (e?.code !== "declined") toast(e?.code === "host_unavailable" ? "Can't save in this app. Press and hold the image instead." : "Couldn't save here. Press and hold the image instead."); }
@@ -1535,7 +1545,7 @@ if ($("privacy")) $("privacy").onclick = () => openSheet(PRIVACY_SHEET, $("priva
 $("again").onclick = () => go(0);
 sheetBody.addEventListener("click", async (e) => {
   if (!e.target.closest("#savecopy")) return;
-  const blob = new Blob([shareCopyHtml()], { type: "text/html" }), filename = `claude-wrapped-${W.meta.year}-share.html`;
+  const blob = new Blob([shareCopyHtml()], { type: "text/html" }), filename = `${SLUG}-wrapped-${W.meta.year}-share.html`;
   if (hostSave) {
     try { await hostSave.save({ filename, data: blob }); toast("Saved. Send that file to anyone."); }
     catch (err) { if (err?.code !== "declined") toast("Couldn't save here. Try it on a computer."); }
@@ -1569,7 +1579,7 @@ sheetBody.addEventListener("click", async (e) => {
   try {
     const blob = await makeVideo((p) => { const pct = Math.floor(p * 100); if (pct !== job.pct) { job.pct = pct; label(); } }, job.stop.signal);
     videoJob = null; label();
-    await saveFile(blob, `claude-wrapped-${W.meta.year}.mp4`, "Video saved. Go post it.", "If nothing saved, try it on a computer.");
+    await saveFile(blob, `${SLUG}-wrapped-${W.meta.year}.mp4`, "Video saved. Go post it.", "If nothing saved, try it on a computer.");
   } catch (err) {
     videoJob = null; label();
     if (err?.name !== "AbortError") { toast(err instanceof VideoError ? err.message : "Couldn't make the video. Try Chrome or Edge on a computer."); console.error(err); }
