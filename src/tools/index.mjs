@@ -26,4 +26,4 @@ export function detectTools() {
 }
 
 // What the page needs to know about the tool, kept small and free of anything personal.
-export const toolMeta = (t) => ({ id: t.id, ai: t.ai, app: t.app, maker: t.maker, experimental: t.experimental || null, retentionTip: t.retentionTip || null });
+export const toolMeta = (t) => ({ id: t.id, ai: t.ai, app: t.app, maker: t.maker, experimental: t.experimental || null, retentionTip: t.retentionTip || null, looks: t.looks || null });

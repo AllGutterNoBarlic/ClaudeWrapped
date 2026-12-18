@@ -11,7 +11,7 @@ An unofficial fan project, not made by or affiliated with Anthropic.
 <p align="center">
   <img src="docs/preview.webp" width="270" alt="A Claude Wrapped video playing through its cards: hours together, peak hour, the API bill, the biggest and smallest projects, famous last words, the Night Owl personality and the share image">
 </p>
-<p align="center"><sub>Everything here is made from invented demo data. <a href="https://github.com/AllGutterNoBarlic/ClaudeWrapped/releases/download/v0.2.0/claude-wrapped-demo.mp4">Download the full 52-second video</a> (MP4, 19 MB), or <a href="https://github.com/AllGutterNoBarlic/ClaudeWrapped/releases/download/v0.2.0/codex-wrapped-demo.mp4">the Codex one</a> (50 seconds, 17 MB).</sub></p>
+<p align="center"><sub>Everything here is made from invented demo data. <a href="https://github.com/AllGutterNoBarlic/ClaudeWrapped/releases/download/v0.2.0/claude-wrapped-demo.mp4">Download the full 42-second video</a> (MP4, 16 MB), or <a href="https://github.com/AllGutterNoBarlic/ClaudeWrapped/releases/download/v0.2.0/codex-wrapped-demo.mp4">the Codex one</a> (39 seconds, 14 MB).</sub></p>
 
 ## Make yours
 
@@ -66,7 +66,7 @@ ClaudeWrapped can read other coding assistants' local logs too, and makes the sa
 npx github:AllGutterNoBarlic/ClaudeWrapped --tool codex
 ```
 
-Each one is its own wrapped, named after its assistant: the page, the share image, the video and the files all say "Codex Wrapped", not Claude. If you use several, `--tool all` makes a separate wrapped for each one you have logs for, side by side in one folder:
+Each one is its own wrapped, named after its assistant: the page, the share image, the video and the files all say "Codex Wrapped", not Claude, and it wears that assistant's colors where Claude's has Claude's orange. If you use several, `--tool all` makes a separate wrapped for each one you have logs for, side by side in one folder:
 
 ```sh
 npx github:AllGutterNoBarlic/ClaudeWrapped --tool all --out wrapped/

@@ -140,7 +140,7 @@ code { font-family: var(--mono); font-size: .9em; background: color-mix(in srgb,
 .slip { position: relative; z-index: 1; background: var(--paper); color: var(--ink); border-radius: 18px; padding: 18px 20px; font: 900 clamp(24px, 8cqw, 36px)/1.08 var(--display); letter-spacing: -.02em; }
 
 /* ---------- card-specific visuals ---------- */
-.intro-year { position: absolute; left: -8%; right: -8%; bottom: 84px; padding: 16px 0 6px; background: var(--ac); color: var(--fg); text-align: center; font-family: var(--display); font-weight: 900; font-size: clamp(92px, 31cqw, 146px); line-height: .82; letter-spacing: -.04em; rotate: -4deg; z-index: 0 !important; animation: none !important; }
+.intro-year { position: absolute; left: -8%; right: -8%; bottom: 84px; padding: 16px 0 6px; background: var(--ac); color: var(--band, var(--fg)); text-align: center; font-family: var(--display); font-weight: 900; font-size: clamp(92px, 31cqw, 146px); line-height: .82; letter-spacing: -.04em; rotate: -4deg; z-index: 0 !important; animation: none !important; }
 #card-intro .body { padding-bottom: clamp(150px, 34cqw, 200px); }
 @container (max-height: 640px) { .intro-year { display: none; } #card-intro .body { padding-bottom: 3%; } }
 .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--ts), 1fr)); gap: 4px; }
@@ -418,7 +418,14 @@ const GIT_QUIP = { status: "Checking if anything changed, like refreshing your i
 // Each card leads with one big thing. Everything else it knows goes in `more`, the details panel.
 const cards = [];
 const HIDDEN = new Set((W.meta.share && W.meta.share.hidden) || []); // cards left out of a share copy
-const add = (c) => { if (!HIDDEN.has(c.id)) cards.push(c); };
+// Another assistant's page wears its own colors where Claude Code's wears Claude's orange.
+const LOOKS = (TL.id !== "claude" && TL.looks) || {};
+for (const [k, v] of Object.entries(LOOKS.colors || {})) if (k in C && /^#[0-9a-f]{3,8}$/i.test(v)) C[k] = v; // render.mjs swaps the CSS ones
+const add = (c) => {
+  const l = LOOKS[c.id];
+  if (Array.isArray(l)) ["bg", "fg", "ac", "band"].forEach((k, i) => { if (typeof l[i] === "string" && /^#[0-9a-f]{3,8}$/i.test(l[i])) c[k] = l[i]; });
+  if (!HIDDEN.has(c.id)) cards.push(c);
+};
 const firstLabel = W.meta.firstDay ? dateLong(W.meta.firstDay) : "January";
 const perDay = T.prompts / Math.max(1, T.activeDays);
 
@@ -1398,7 +1405,7 @@ function drawShare() {
 // ---------- story engine ----------
 const root = $("cards"), prog = $("progress"), frame = $("frame"), nav = $("nav");
 const moreBtn = $("more"), sheet = $("sheet"), scrim = $("scrim"), sheetBody = $("sheet-body");
-root.innerHTML = cards.map((c, i) => `<section class="card ${c.cls || ""} ${c.more && !c.ownMore ? "has-more" : ""}" id="card-${c.id}" role="group" aria-roledescription="slide" aria-label="${i + 1} of ${cards.length}" style="--bg:${c.bg};--fg:${c.fg};--ac:${c.ac}">${c.html}</section>`).join("");
+root.innerHTML = cards.map((c, i) => `<section class="card ${c.cls || ""} ${c.more && !c.ownMore ? "has-more" : ""}" id="card-${c.id}" role="group" aria-roledescription="slide" aria-label="${i + 1} of ${cards.length}" style="--bg:${c.bg};--fg:${c.fg};--ac:${c.ac}${c.band ? `;--band:${c.band}` : ""}">${c.html}</section>`).join("");
 prog.innerHTML = cards.map(() => "<i></i>").join("");
 const els = [...root.children];
 // wrap each card's main content so it sits centered between the label and the fine print

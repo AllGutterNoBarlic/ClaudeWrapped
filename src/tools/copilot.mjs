@@ -12,6 +12,7 @@ const isShell = (name, d) => !!d?.shellToolInfo || /^(bash|shell|powershell|pwsh
 
 export default {
   id: "copilot", ai: "Copilot", app: "Copilot CLI", maker: "GitHub",
+  looks: S.brandLooks("#8534F3", "#D8B9FF"), // Copilot purple
   experimental: "Reading Copilot CLI logs is experimental: it was written from the Copilot SDK's published event format and hasn't been tried on real logs yet, so some numbers may be off or missing.",
   where: "~/.copilot/session-state",
   nameRe: /\bcopilot\b/gi,

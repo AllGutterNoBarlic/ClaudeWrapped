@@ -44,6 +44,7 @@ async function* projectEvents(file) {
 
 export default {
   id: "qwen", ai: "Qwen", app: "Qwen Code", maker: "Alibaba",
+  looks: S.brandLooks("#615CED", "#C9C6FF"), // Qwen purple
   experimental: "Reading Qwen Code logs is experimental: it has only been tried on a few short chats, so some numbers may be off or missing.",
   where: "~/.qwen/projects/*/chats",
   nameRe: /\bqwen\b/gi,

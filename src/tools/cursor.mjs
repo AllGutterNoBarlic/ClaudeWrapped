@@ -60,6 +60,7 @@ function* tool(t, id, tf, cwd) {
 export default {
   id: "cursor", ai: "Cursor", app: "Cursor", maker: "Anysphere",
   label: "Cursor's agent chats",
+  looks: S.brandLooks("#2A2A2A", "#D9D9D9", { lightIntro: true }), // Cursor is black and white
   experimental: "Reading Cursor chats is experimental: Cursor keeps them in an internal format that changes often, and it has only been tried on one short chat. Cursor doesn't save token counts on your computer.",
   where: "Cursor's User/globalStorage/state.vscdb",
   nameRe: /\bcursor\b/gi,

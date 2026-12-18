@@ -87,6 +87,7 @@ function* message(m, parts, cwd) {
 
 export default {
   id: "opencode", ai: "opencode", app: "opencode", maker: "SST",
+  looks: S.brandLooks("#2A2A2A", "#D9D9D9", { lightIntro: true }), // opencode is black and white
   experimental: "Reading opencode logs is experimental: it was written from opencode's source code and hasn't been tried on real logs yet, so some numbers may be off or missing.",
   where: "~/.local/share/opencode",
   nameRe: /\bopencode\b/gi,

@@ -52,6 +52,7 @@ function* tool(t, id, name, a, failed, cwd) {
 export default {
   id: "continue", ai: "Continue", app: "Continue", maker: "Continue",
   label: "Continue (VS Code and JetBrains extension)",
+  looks: S.brandLooks("#2A2A2A", "#D9D9D9", { lightIntro: true }), // Continue is black and white
   experimental: "Reading Continue chats is experimental: it has only been tried on a few short chats, and Continue doesn't save when each message was sent, so times are pieced together from its usage log.",
   where: "~/.continue/sessions",
   nameRe: /(?!)/g, // "continue" is a common word ("ok, continue"), so typing it isn't counted as saying its name

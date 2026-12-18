@@ -29,7 +29,11 @@ function named(html, tool) {
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
   const ai = esc(tool.ai || tool.id), app = esc(tool.app || tool.ai || tool.id);
   const head = html.indexOf("<script");
-  return html.slice(0, head)
+  let css = html.slice(0, head);
+  for (const [k, v] of Object.entries(tool.looks?.colors || {})) {
+    if (/^[a-z]+$/.test(k) && /^#[0-9a-f]{3,8}$/i.test(v)) css = css.replace(new RegExp(`--${k}: #[0-9A-Fa-f]{3,8};`), `--${k}: ${v};`);
+  }
+  return css
     .replace("<title>Claude Wrapped</title>", `<title>${ai} Wrapped</title>`)
     .replace('aria-label="Claude Wrapped"', `aria-label="${ai} Wrapped"`)
     .replace(/(<meta name="claude:search" content=")([^"]*)/, (m, a, b) => a + b.replace(/Claude Code/g, app).replace(/Claude/g, ai))

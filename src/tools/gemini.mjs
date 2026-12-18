@@ -107,6 +107,7 @@ const ageDays = (s) => { const m = String(s || "").match(/^(\d+(?:\.\d+)?)\s*([h
 
 export default {
   id: "gemini", ai: "Gemini", app: "Gemini CLI", maker: "Google",
+  looks: S.brandLooks("#1A73E8", "#A8C7FA"), // Google blues
   experimental: "Reading Gemini CLI logs is experimental: it was written from Gemini CLI's source code and hasn't been tried on real logs yet, so some numbers may be off or missing.",
   where: "~/.gemini/tmp/*/chats",
   nameRe: /\bgemini\b/gi,
