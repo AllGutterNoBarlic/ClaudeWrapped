@@ -11,7 +11,7 @@ An unofficial fan project, not made by or affiliated with Anthropic.
 <p align="center">
   <img src="docs/preview.webp" width="270" alt="A Claude Wrapped video playing through its cards: hours together, peak hour, the API bill, the biggest and smallest projects, famous last words, the Night Owl personality and the share image">
 </p>
-<p align="center"><sub>Everything here is made from invented demo data. <a href="https://github.com/AllGutterNoBarlic/ClaudeWrapped/releases/download/v0.1.0/claude-wrapped-demo.mp4">Download the full 52-second video</a> (MP4, 19 MB).</sub></p>
+<p align="center"><sub>Everything here is made from invented demo data. <a href="https://github.com/AllGutterNoBarlic/ClaudeWrapped/releases/download/v0.2.0/claude-wrapped-demo.mp4">Download the full 52-second video</a> (MP4, 19 MB), or <a href="https://github.com/AllGutterNoBarlic/ClaudeWrapped/releases/download/v0.2.0/codex-wrapped-demo.mp4">the Codex one</a> (50 seconds, 17 MB).</sub></p>
 
 ## Make yours
 
@@ -52,7 +52,7 @@ The page opens in your browser when it's done. Click or use the arrow keys to mo
 | `--no-git` | Doesn't read git history |
 | `--json <file>` | Also saves the computed stats as JSON |
 | `--no-open` | Doesn't open the page when done |
-| `--demo` | Makes a page from fake data, for previews |
+| `--demo` | Makes a page from fake data, for previews. With `--tool codex` (or another), the demo is about that assistant instead. |
 | `--share` | Makes a share copy instead, without the personal cards (see [Sharing](#sharing)) |
 | `--show <cards>` | With `--share`, puts personal cards back in, comma-separated |
 | `--no-folders` | Doesn't add up how big your project folders are |
@@ -72,7 +72,7 @@ Each one is its own wrapped, named after its assistant: the page, the share imag
 npx github:AllGutterNoBarlic/ClaudeWrapped --tool all --out wrapped/
 ```
 
-That writes `wrapped/claude-wrapped-2026.html`, `wrapped/codex-wrapped-2026.html` and so on. Without `--tool`, it wraps Claude Code, or whichever assistant you have the most logs for if you don't use Claude Code.
+That writes `wrapped/claude-wrapped-2026.html`, `wrapped/codex-wrapped-2026.html` and so on. To see one first, the [Codex demo video](https://github.com/AllGutterNoBarlic/ClaudeWrapped/releases/download/v0.2.0/codex-wrapped-demo.mp4) is the same invented person's year with Codex. Without `--tool`, it wraps Claude Code, or whichever assistant you have the most logs for if you don't use Claude Code.
 
 | `--tool` | Reads | Status |
 |---|---|---|

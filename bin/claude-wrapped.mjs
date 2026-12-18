@@ -50,7 +50,8 @@ ${TOOL_LIST}
                   comma-separated. Use "name" to leave out your name. Cards:
                   ${SHARE_CARDS.map((c) => c.id).join(", ")}
   --no-open       Don't open the page when it's done
-  --demo          Make a page from fake data (for previews)
+  --demo          Make a page from fake data (for previews). With --tool, make it
+                  about that assistant instead.
   -h, --help      Show this help
 
 Everything is read and counted on your computer. Nothing is uploaded.
@@ -106,7 +107,7 @@ if (o.tool === "all" && !o.demo) {
 } else if (o.tool && o.tool !== "all") {
   tools = [toolById(o.tool)];
 } else if (o.demo) {
-  tools = [toolById("claude")];
+  tools = [toolById(o.tool) || toolById("claude")]; // --demo --tool codex: the invented demo, as a Codex Wrapped
 } else {
   const found = detectTools();
   const tool = found.find((f) => f.tool.id === "claude")?.tool || found[0]?.tool;
@@ -133,7 +134,7 @@ for (const tool of tools) {
   const out = path.resolve(many || isDir(o.out) ? path.join(o.out || ".", fileName(tool)) : o.out || fileName(tool));
   let stats;
   if (o.demo) {
-    stats = demoStats(o.year);
+    stats = demoStats(o.year, tool);
   } else {
     log(`${tool.ai} Wrapped ${o.year}: counting things. Nothing leaves your computer.`);
     if (tool.experimental) log(`Heads up: ${tool.experimental}`);

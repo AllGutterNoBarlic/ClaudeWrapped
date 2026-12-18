@@ -15,6 +15,7 @@
   "scripts": {
     "wrapped": "node bin/claude-wrapped.mjs",
     "demo": "node bin/claude-wrapped.mjs --demo --out demo/claude-wrapped-demo.html",
+    "demo:codex": "node bin/claude-wrapped.mjs --demo --tool codex --out demo/codex-wrapped-demo.html",
     "privacy-scan": "node scripts/privacy-scan.mjs"
   },
   "engines": {

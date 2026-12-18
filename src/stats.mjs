@@ -275,8 +275,10 @@ export function buildStats(R, X, { year, name, tool = claudeTool }) {
 }
 
 // Fake but plausible stats, for previews and screenshots.
-export function demoStats(year) {
-  const hour = [310, 260, 190, 120, 60, 22, 18, 30, 55, 90, 140, 160, 150, 170, 180, 190, 210, 240, 260, 300, 330, 360, 380, 350];
+// Invented data for previews. With another tool, the same invented person used that assistant instead, a bit less.
+export function demoStats(year, tool = claudeTool) {
+  const other = tool.id !== "claude", k = other ? 0.6 : 1;
+  const hour = [310, 260, 190, 120, 60, 22, 18, 30, 55, 90, 140, 160, 150, 170, 180, 190, 210, 240, 260, 300, 330, 360, 380, 350].map((n) => Math.round(n * k));
   const prompts = hour.reduce((a, b) => a + b, 0);
   const calendar = {};
   const start = new Date(year, 2, 9);
@@ -287,24 +289,29 @@ export function demoStats(year) {
   const R = {
     prompts, hour, dow: [620, 540, 610, 650, 700, 690, 690], perDay: calendar, activeDays: new Set(Object.keys(calendar)),
     files: { main: 212, side: 640, bytes: 3.2e9, oldest: new Date(year, 8, 1).getTime(), mainIds: new Set() },
-    sessions: Array.from({ length: 160 }, (_, i) => ({ id: "demo" + i, start: new Date(year, 2, 9).getTime() + i * 1.6e8, end: 0, minutes: i === 40 ? 611 : 70 + (i % 9) * 22, prompts: 28, cwd: null, ts: [] })),
-    models: {
+    sessions: Array.from({ length: other ? 100 : 160 }, (_, i) => ({ id: "demo" + i, start: new Date(year, 2, 9).getTime() + i * 1.6e8, end: 0, minutes: i === 40 ? 611 : 70 + (i % 9) * 22, prompts: 28, cwd: null, ts: [] })),
+    models: other ? {
+      "gpt-6.3-codex": { messages: 31000, output: 1.6e7, input: 9e6, cacheRead: 8.1e9, write5m: 0, write1h: 0 },
+      "gpt-6-mini": { messages: 9000, output: 3e6, input: 2e6, cacheRead: 1.2e9, write5m: 0, write1h: 0 },
+      "codex-auto-review": { messages: 4000, output: 1e6, input: 1e6, cacheRead: 0.5e9, write5m: 0, write1h: 0 },
+    } : {
       "claude-opus-5-5": { messages: 52000, output: 2.6e7, input: 12e6, cacheRead: 14e9, write5m: 210e6, write1h: 210e6 },
       "claude-sonnet-5-5": { messages: 21000, output: 1.1e7, input: 5e6, cacheRead: 5.4e9, write5m: 90e6, write1h: 60e6 },
       "claude-haiku-5-5": { messages: 6000, output: 4e6, input: 1e6, cacheRead: 0.6e9, write5m: 30e6, write1h: 0 },
     },
     thinkingMs: 97 * 3.6e6, apiErrors: 41, compactions: 63,
-    tools: { Bash: 18200, Read: 9100, Edit: 8800, Write: 2100, Grep: 1900, Agent: 420, WebSearch: 160, MCP: 900 }, toolCalls: 41580, toolErrors: 2300, toolResults: 41500,
-    mcpServers: new Set(["a", "b", "c"]), commands: { git: 6100, npm: 2300, node: 1500, ls: 900, python: 700, grep: 500 }, gitSubs: { status: 1900, add: 1200, commit: 1100, diff: 800, log: 600 }, cd: 1400,
-    linesTyped: 412000, langLines: { TypeScript: 190000, JavaScript: 70000, CSS: 41000, Markdown: 30000, Python: 21000, HTML: 18000, JSON: 12000 },
+    tools: other ? { Shell: 17400, Edit: 5200, ViewImage: 900, Write: 1100, TodoWrite: 600, WebSearch: 120, MCP: 380 } : { Bash: 18200, Read: 9100, Edit: 8800, Write: 2100, Grep: 1900, Agent: 420, WebSearch: 160, MCP: 900 },
+    toolCalls: other ? 25700 : 41580, toolErrors: other ? 1100 : 2300, toolResults: other ? 25600 : 41500,
+    mcpServers: new Set(["a", "b", "c"]), commands: other ? { rg: 4100, git: 3900, sed: 2600, cat: 1700, npm: 1400, node: 900 } : { git: 6100, npm: 2300, node: 1500, ls: 900, python: 700, grep: 500 }, gitSubs: { status: 1900, add: 1200, commit: 1100, diff: 800, log: 600 }, cd: 1400,
+    linesTyped: other ? 238000 : 412000, langLines: { TypeScript: 190000, JavaScript: 70000, CSS: 41000, Markdown: 30000, Python: 21000, HTML: 18000, JSON: 12000 },
     fileEdits: { "src/App.tsx": 412, "index.html": 333, "styles.css": 290, "README.md": 120, "game.ts": 260 }, filesWritten: new Set(Array.from({ length: 1900 }, (_, i) => i)),
     subagents: 420, webSearches: 160, webFetches: 210, plans: 34, todos: 900,
     please: 640, thanks: 410, sorry: 22, lol: 180, swears: 96, swearWords: { damn: 50, wtf: 30 }, caps: 41, bangs: 1300, questions: 1700, emoji: 75,
     images: 310, pastes: 120, interrupts: 260, approvals: 720, frustrated: 190, bugPrompts: 1500, promptChars: prompts * 140, longestPrompt: 9200,
-    shortPrompts: { yes: 310, "do it": 190, continue: 160, ok: 120, "looks good": 60 }, words: new Map([["game", 900], ["make", 850], ["button", 520], ["claude", 410], ["goose", 380], ["page", 300]]),
+    shortPrompts: { yes: 310, "do it": 190, continue: 160, ok: 120, "looks good": 60 }, words: new Map([["game", 900], ["make", 850], ["button", 520], [other ? tool.id : "claude", 410], ["goose", 380], ["page", 300]]),
     latestNight: { t: new Date(year, 6, 17, 5, 41).getTime() }, earliestMorning: { t: new Date(year, 3, 2, 6, 2).getTime() },
     slash: { "/review": 40, "/compact": 31, "/init": 12 },
-    claude: { absRight: 287, youreRight: 512, apologies: 74, perfect: 1300, letMe: 22000, greatCall: 140 },
+    claude: other ? { absRight: 9, youreRight: 160, apologies: 31, perfect: 420, letMe: 2100, greatCall: 40 } : { absRight: 287, youreRight: 512, apologies: 74, perfect: 1300, letMe: 22000, greatCall: 140 },
     commits: new Map(), year,
     x: Object.assign(newWeird(), {
       nick: { bro: 41, buddy: 12 }, why: 133, tired: 27, food: { coffee: 31, pizza: 9 }, love: 88, hate: 14, elongated: { soooo: 19, nooo: 7 },
@@ -322,7 +329,7 @@ export function demoStats(year) {
   };
   const names = ["GooseKart", "GoosePinball", "goose-clicker", "IdleGoose", "BananaStand", "PixelPanic", "SnackOverflow", "honk-api", "TaxGoblin", "BeatBuddy", "NapTimer", "Bugzapper", "HexHatch", "PocketGolf", "NeonNoodle", "StickyNotes", "GooseChase", "MuddyMaze", "PuddleDash", "CloudCrab", "MoonMail", "OrbitOats"];
   const X = {
-    firstStart: new Date(year, 2, 9).getTime(), cleanupDays: 30, extraDays: new Set(), reposScanned: 31, recovered: [], inferred: [],
+    firstStart: new Date(year, 2, 9).getTime(), cleanupDays: other ? null : 30, extraDays: new Set(), reposScanned: 31, recovered: [], inferred: [],
     folders: { files: 412000, bytes: 61.3e9, folders: 22, kinds: { yours: 2.3e9, media: 3.8e9, models: 0, builds: 18.4e9, deps: 29.8e9, git: 7e9 }, biggestFile: 2.1e9, partial: false, seconds: 40,
       top: [
         { name: "GooseKart", bytes: 21e9, files: 88000, type: "a Unity game", kinds: { builds: 9.2e9, deps: 8.1e9, media: 2.9e9, yours: 0.8e9 }, ext: [[".pck", 6e9], [".asset", 3e9], [".png", 1.1e9]], big: { ext: ".zip", bytes: 2.1e9 } },
@@ -337,7 +344,7 @@ export function demoStats(year) {
         { name: "OrbitOats", bytes: 88000, files: 9, type: "a JavaScript project", kinds: { yours: 88000 }, ext: [[".js", 70000]], big: { ext: ".js", bytes: 40000 } },
       ] },
     projects: names.map((n, i) => ({ name: n, paths: [n], sessions: 30 - i, prompts: 900 - i * 37, minutes: 6000 - i * 200, commits: 120 - i * 5, loc: 30000 - i * 1200, first: new Date(year, 2 + Math.floor(i / 2.5), 3 + i).getTime() })),
-    commits: Array.from({ length: 1312 }, (_, i) => ({ t: new Date(year, 3, 1).getTime() + i * 2e7, loc: 180, subject: ["Fix flap physics", "Add goose hats", "Refactor honk logic", "Fix the fix"][i % 4] })),
+    commits: Array.from({ length: other ? 780 : 1312 }, (_, i) => ({ t: new Date(year, 3, 1).getTime() + i * 2e7, loc: 180, subject: ["Fix flap physics", "Add goose hats", "Refactor honk logic", "Fix the fix"][i % 4] })),
   };
   const ms = Object.values(R.models), sum = (k) => ms.reduce((a, m) => a + m[k], 0);
   R.tokens = { input: sum("input"), output: sum("output"), cacheRead: sum("cacheRead"), cacheWrite: sum("write5m") + sum("write1h") };
@@ -346,7 +353,7 @@ export function demoStats(year) {
   R.created = new Map(Array.from({ length: 1900 }, (_, i) => [`demo/${i}`, { bytes: 2000 + ((i * 7919) % 14000), lang: kinds[i % kinds.length] }]));
   R.createdOnDisk = { files: 1430, bytes: 13.9e6 };
   X.commits[7] = { t: new Date(year, 7, 12).getTime(), loc: 8124, subject: "Rewrite the entire game loop at 3am" };
-  return buildStats(R, X, { year, name: "Demo" });
+  return buildStats(R, X, { year, name: "Demo", tool });
 }
 
 export { projectBaseName };

@@ -725,7 +725,7 @@ if (W.code.linesTyped) {
     <div class="kicker">// the code</div>
     <p class="pre">${AI} wrote</p>
     <div class="mega">${num(k.linesTyped, "compact")}</div>
-    <p class="post">lines. Printed: a ${height} stack. ${compare}</p>
+    <p class="post">lines. Printed: ${/^(8|1[18](?!\d))/.test(height) ? "an" : "a"} ${height} stack. ${compare}</p>
     ${langs.length ? `<div class="ream" role="img" aria-label="Lines by language">${langs.map((l, i) => `<i style="flex:${l.share};background:${lc[i]}"></i>`).join("")}${other > 1 ? `<i style="flex:${other};background:rgba(20,20,20,.3)"></i>` : ""}</div>
     <ul class="lkey">${langs.map((l, i) => `<li><i style="background:${lc[i]}"></i>${esc(l.name)} ${Math.round(l.share)}%</li>`).join("")}</ul>` : ""}`,
     more: more("Languages & files", "The code", `
