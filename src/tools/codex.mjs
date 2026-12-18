@@ -28,7 +28,7 @@ function* patch(t, id, text, cwd) {
 export default {
   id: "codex", ai: "Codex", app: "Codex", maker: "OpenAI",
   label: "Codex (CLI, IDE extension and desktop app)",
-  looks: S.brandLooks("#3941FF", "#B1A7FF"), // the blues and lavender of the Codex icon
+  looks: S.brandLooks("#1B2150", "#B1A7FF", { accent: "#7B6CF6" }), // navy, with the lavender of the Codex icon
   experimental: null,
   where: "~/.codex/sessions",
   nameRe: /\bcodex\b/gi,

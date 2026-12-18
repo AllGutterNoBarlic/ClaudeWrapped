@@ -160,10 +160,11 @@ export function sqlite() {
 // the code card) and a highlight on the project births card. Each look is [background, text, highlight],
 // and the intro's has a fourth: the color of the big year on its band.
 // `lightIntro` is for black-and-white brands, so the intro isn't dark right before the dark texts card.
-// `colors` swaps the page's orange accents (the alarm clock, stamps, the busiest-day ring) for the brand's.
-export function brandLooks(strong, soft, { lightIntro = false } = {}) {
+// `colors` swaps the page's orange accents (the alarm clock, stamps, the busiest-day ring) for the brand's:
+// `accent`, or the strong color if there's none. A dark strong color needs a lighter accent to show on dark cards.
+export function brandLooks(strong, soft, { lightIntro = false, accent = strong } = {}) {
   const PAPER = "#F4EEE3", INK = "#141414";
   return lightIntro
     ? { intro: [soft, INK, strong, PAPER], code: [strong, PAPER, soft], births: [null, null, strong], colors: { clay: strong } }
-    : { intro: [strong, PAPER, soft, INK], code: [soft, INK, strong], births: [null, null, strong], colors: { clay: strong, tomato: strong } };
+    : { intro: [strong, PAPER, soft, INK], code: [soft, INK, strong], births: [null, null, strong], colors: { clay: strong, tomato: accent } };
 }
