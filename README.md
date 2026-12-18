@@ -31,6 +31,16 @@ node bin/claude-wrapped.mjs --name "Your Name"
 
 The page opens in your browser when it's done. Click or use the arrow keys to move through the cards. The last card has your shareable image, with buttons to download or copy it, and **Share page & video** for sending the whole story (see [Sharing](#sharing)).
 
+### Or ask Claude Code
+
+Paste this into a Claude Code session, and Claude runs it for you:
+
+```
+Make my Claude Wrapped: run npx -y github:AllGutterNoBarlic/ClaudeWrapped --out ~/wrapped/ and tell me what it says. It can take a few minutes.
+```
+
+Claude asks before running it, since it downloads the tool from GitHub. `--out ~/wrapped/` saves the page in a `wrapped` folder in your home folder instead of the project you have open. You can also type it yourself with a `!` in front (`! npx -y github:AllGutterNoBarlic/ClaudeWrapped`), which runs it straight away.
+
 ### Or as a Claude Code plugin
 
 ```
@@ -38,6 +48,8 @@ The page opens in your browser when it's done. Click or use the arrow keys to mo
 /plugin install claude-wrapped
 /claude-wrapped:wrapped
 ```
+
+The plugin does the same thing with a few extras: Claude tells you your personality and headline numbers, points you to the share buttons, and asks whether you'd like Claude Code to keep its logs for next year.
 
 ## Options
 

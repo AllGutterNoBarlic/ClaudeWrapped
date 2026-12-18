@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // ClaudeWrapped: your year with Claude Code (or Codex, or another assistant), as a silly story page with a shareable image.
 import path from "node:path";
+import os from "node:os";
 import fs from "node:fs";
 import { spawn } from "node:child_process";
 import { collectTranscripts } from "../src/collect.mjs";
@@ -64,8 +65,8 @@ function parseArgs(argv) {
     if (a === "-h" || a === "--help") o.help = true;
     else if (a === "--year") o.year = parseInt(next(), 10);
     else if (a === "--name") o.name = next();
-    else if (a === "--out") o.out = next();
-    else if (a === "--json") o.json = next();
+    else if (a === "--out") o.out = home(next());
+    else if (a === "--json") o.json = home(next());
     else if (a === "--tool") o.tool = String(next() || "");
     else if (a === "--keep-logs") o.keepLogs = true;
     else if (a === "--deep") o.deep = true;
@@ -85,6 +86,9 @@ function parseArgs(argv) {
   if (o.tool && o.tool !== "all" && !toolById(o.tool)) { console.error(`Unknown tool: ${o.tool}. Tools: ${TOOLS.map((t) => t.id).join(", ")}, or all`); process.exit(1); }
   return o;
 }
+
+// "~/wrapped/" means the home folder, even where the shell doesn't expand ~ (Windows PowerShell, cmd)
+function home(p) { return typeof p === "string" ? p.replace(/^~(?=$|[\\/])/, os.homedir()) : p; }
 
 function openFile(file) {
   const [cmd, args] = process.platform === "win32" ? ["cmd", ["/c", "start", "", file]]
