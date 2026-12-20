@@ -3,7 +3,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import readline from "node:readline";
-import { claudeDir, desktopAppDir, walkFiles } from "../paths.mjs";
+import { claudeDirs, desktopAppDir, walkFiles } from "../paths.mjs";
 
 export default {
   id: "claude", ai: "Claude", app: "Claude Code", maker: "Anthropic",
@@ -14,12 +14,14 @@ export default {
   credit: /co-authored-by:\s*claude|generated with \[?claude code/i,
 
   find() {
-    const root = path.join(claudeDir(), "projects");
     const main = [], side = [];
-    for (const f of walkFiles(root, 8, (n) => n.endsWith(".jsonl"))) {
-      const rel = path.relative(root, f).split(path.sep);
-      const isSide = rel.length !== 2 || path.basename(f).startsWith("agent-");
-      (isSide ? side : main).push(f);
+    for (const dir of claudeDirs()) { // usually just ~/.claude; more when a second account keeps its own folder
+      const root = path.join(dir, "projects");
+      for (const f of walkFiles(root, 8, (n) => n.endsWith(".jsonl"))) {
+        const rel = path.relative(root, f).split(path.sep);
+        const isSide = rel.length !== 2 || path.basename(f).startsWith("agent-");
+        (isSide ? side : main).push(f);
+      }
     }
     // Cowork / desktop agent-mode sessions keep their own copies of Claude Code logs.
     const cowork = path.join(desktopAppDir(), "local-agent-mode-sessions");

@@ -39,7 +39,7 @@ Paste this into a Claude Code session, and Claude runs it for you:
 Make my Claude Wrapped: run npx -y github:AllGutterNoBarlic/ClaudeWrapped --out ~/wrapped/ and tell me what it says. It can take a few minutes.
 ```
 
-Claude asks before running it, since it downloads the tool from GitHub. `--out ~/wrapped/` saves the page in a `wrapped` folder in your home folder instead of the project you have open. You can also type it yourself with a `!` in front (`! npx -y github:AllGutterNoBarlic/ClaudeWrapped`), which runs it straight away.
+Claude asks before running it, since it downloads the tool from GitHub. `--out ~/wrapped/` saves the page in a `wrapped` folder in your home folder instead of the project you have open. You can also type it yourself with a `!` in front (`! npx -y github:AllGutterNoBarlic/ClaudeWrapped`), which runs it straight away. If you use Codex too, add `--tool claude,codex` for one wrapped that adds up both. Two Claude accounts you switch between with `/login` are already in it; for one kept in its own folder, see [Two Claude accounts](#two-claude-accounts). On a big history it takes a few minutes, longer than the 2 minutes Claude Code waits for a command by default, so it's best run in the background or with a longer timeout.
 
 ### Or as a Claude Code plugin
 
@@ -58,7 +58,9 @@ The plugin does the same thing with a few extras: Claude tells you your personal
 | `--name <name>` | Puts your name on the page and the share image |
 | `--deep` | Also checks when files changed in your Claude project folders, to fill in days whose session logs were deleted. Slower. |
 | `--year <yyyy>` | Wraps a different year (default: this year) |
-| `--tool <name>` | Reads another assistant's logs instead: `codex`, `gemini`, `copilot`, `opencode`, `qwen`, `cursor` or `continue`. `all` makes a separate wrapped for every assistant you have logs for (see [Other assistants](#other-assistants)). |
+| `--tool <name>` | Reads another assistant's logs instead: `codex`, `gemini`, `copilot`, `opencode`, `qwen`, `cursor` or `continue`. `all` makes a separate wrapped for every assistant you have logs for. Name several, like `claude,codex`, to add them up into one wrapped (see [Other assistants](#other-assistants)). |
+| `--combine` | Adds up every assistant you have logs for into one wrapped |
+| `--claude-dir <folder>` | Also reads Claude Code logs from this folder, for a second account kept in its own config folder (see [Two Claude accounts](#two-claude-accounts)). Use it more than once for more folders. |
 | `--keep-logs` | Also sets Claude Code to stop deleting old session logs, so next year's wrapped covers the whole year (see [below](#where-the-numbers-come-from)) |
 | `--out <file>` | Where to write the page (default: `./claude-wrapped-<year>.html`, or `./codex-wrapped-<year>.html` and so on). A folder works too. |
 | `--no-git` | Doesn't read git history |
@@ -86,6 +88,16 @@ npx github:AllGutterNoBarlic/ClaudeWrapped --tool all --out wrapped/
 
 That writes `wrapped/claude-wrapped-2026.html`, `wrapped/codex-wrapped-2026.html` and so on. To see one first, the [Codex demo video](https://github.com/AllGutterNoBarlic/ClaudeWrapped/releases/download/v0.2.0/codex-wrapped-demo.mp4) is the same invented person's year with Codex. Without `--tool`, it wraps Claude Code, or whichever assistant you have the most logs for if you don't use Claude Code.
 
+### All of them in one
+
+To add them up instead, name them together. `--combine` does the same for every assistant you have logs for.
+
+```sh
+npx github:AllGutterNoBarlic/ClaudeWrapped --tool claude,codex
+```
+
+That makes one "Claude + Codex Wrapped" with every prompt, hour, token and commit from both, in sentences like "You sent Claude and Codex 1,234 messages". Days and projects you used both on count once. It wears the first assistant's colors and the second one's on the code card, so Claude's orange opens it and Codex's navy and lavender show up later. Experimental readers still say so on the page. If one you name has no logs on this computer, it's left out, and the run says where it looked.
+
 | `--tool` | Reads | Status |
 |---|---|---|
 | `codex` | Codex CLI, IDE extension and desktop app: `~/.codex/sessions` | Tested on real logs |
@@ -100,7 +112,7 @@ That writes `wrapped/claude-wrapped-2026.html`, `wrapped/codex-wrapped-2026.html
 
 A few things differ from Claude Code:
 
-- **The bill card is Claude Code only.** It prices tokens with Claude's API prices and compares them with Anthropic's published Claude Code spending, and there's nothing like that to compare against for the others.
+- **The bill card is Claude Code only.** It prices tokens with Claude's API prices and compares them with Anthropic's published Claude Code spending, and there's nothing like that to compare against for the others. In a wrapped that adds Claude up with others, it prices only the Claude models.
 - **Commits** count when the assistant ran `git commit` itself or the commit message credits it (`Co-Authored-By: Codex` and so on).
 - **Prompts** are what was typed into the assistant's chat. Codex counts messages queued into it as yours, including ones sent by another program.
 - **Old logs:** Codex, Copilot CLI, opencode, Qwen Code, Cursor and Continue keep their logs until you delete them. Gemini CLI deletes sessions 30 days after you last used them; to keep them, add `"general": { "sessionRetention": { "enabled": false } }` to `~/.gemini/settings.json`.
@@ -182,6 +194,12 @@ The first one that fits is yours. The next few become badges.
 ```
 
 `--keep-logs` only changes that one setting, saves a copy of the old file next to it (`settings.json.before-keep-logs`), and leaves the file alone if it isn't plain JSON. Logs that are already gone can't come back.
+
+### Two Claude accounts
+
+Claude Code keeps its sessions in its config folder, whichever account is logged in, so if you switch accounts with `/login` they're all in one wrapped already. If you keep a second account in its own folder with `CLAUDE_CONFIG_DIR`, folders in your home folder named like `.claude-work` or `.claude2` are read too, and `--claude-dir` adds one anywhere else. A copy of the same sessions in two folders counts once. Sessions on another computer, or in Claude Code on the web, aren't on this one, so they can't be counted. The run names every Claude folder it read.
+
+Codex keeps every account's sessions in `~/.codex` too. It reads one Codex folder: `CODEX_HOME` if that's set, otherwise `~/.codex`.
 
 ### How the bill works
 

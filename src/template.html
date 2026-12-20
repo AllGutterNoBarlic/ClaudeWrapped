@@ -408,8 +408,11 @@ const trunc = (s, n) => (s.length > n ? s.slice(0, n - 1) + "…" : s);
 const TL = W.meta.tool || { id: "claude", ai: "Claude", app: "Claude Code" };
 const AI = esc(TL.ai), APP = esc(TL.app), SLUG = String(TL.id || "claude").replace(/[^a-z0-9-]/gi, "");
 const ai = (s) => String(s).replace(/Claude/g, TL.ai); // privacy.mjs names Claude; say the right assistant
-document.title = `${TL.ai} Wrapped`;
-document.querySelector("main.stage")?.setAttribute("aria-label", `${TL.ai} Wrapped`);
+// A wrapped can add up several assistants: "Claude and Codex" in sentences, "Claude + Codex" in titles.
+const TITLE = TL.name || TL.ai, PL = !!TL.plural, v = (one, many) => (PL ? many : one);
+const HAS_CLAUDE = TL.id === "claude" || (TL.parts || []).includes("claude");
+document.title = `${TITLE} Wrapped`;
+document.querySelector("main.stage")?.setAttribute("aria-label", `${TITLE} Wrapped`);
 
 const TOOL_NICK = { Bash: "terminal goblin", PowerShell: "Windows wizardry", Read: "reading the manual", Edit: "tiny surgeries", MultiEdit: "many tiny surgeries", Write: "brand-new files", Grep: "ctrl+F energy", Glob: "finding things", Agent: "hiring interns", Task: "hiring interns", WebSearch: "googling it", WebFetch: "reading the internet", MCP: "plugins & connectors", TodoWrite: "making lists", TaskCreate: "making lists", TaskUpdate: "updating lists", ToolSearch: "looking for tools", Workflow: "summoning a squad", SendUserFile: "sending you stuff", Monitor: "watching things", Skill: "using skills", AskUserQuestion: "asking you", NotebookEdit: "notebook doodles", Artifact: "making pages" };
 const GIT_QUIP = { status: "Checking if anything changed, like refreshing your inbox.", diff: "Staring at what changed. Then staring again.", add: "Staging things. Very theatrical.", log: "Reading its own diary.", commit: "Committing. More than some people.", push: "Shipping it. Bravely.", checkout: "Switching branches like outfits.", show: "Show and tell, but for code." };
@@ -430,7 +433,7 @@ const firstLabel = W.meta.firstDay ? dateLong(W.meta.firstDay) : "January";
 const perDay = T.prompts / Math.max(1, T.activeDays);
 
 add({ id: "intro", bg: C.clay, fg: C.ink, ac: C.paper, html: `
-  <div class="kicker">${AI.toLowerCase()} wrapped · ${W.meta.year}${TL.experimental ? " · experimental" : ""}</div>
+  <div class="kicker">${esc(TITLE).toLowerCase()} wrapped · ${W.meta.year}${TL.experimental ? " · experimental" : ""}</div>
   <div class="intro-year">${W.meta.year}</div>
   <h1 class="display xxl">${W.meta.name ? esc(W.meta.name) + ", your" : "Your"} year with ${AI} was <em>a&nbsp;lot.</em></h1>
   <p class="lede">Since ${firstLabel}. Let's look at the damage.</p>
@@ -483,7 +486,7 @@ add({ id: "prompts", bg: C.ink, fg: C.paper, ac: C.lime, html: `
   const pinSide = ph <= 2 ? "l" : ph >= 21 ? "r" : "";
   const bars = TM.hour.map((v, h) => `<i class="${h === ph ? "peak" : isNight(h) ? "night" : ""}" style="--h:${Math.max(2, (100 * v) / max)}%">${h === ph ? `<b class="pin ${pinSide}">${TM.peakHourLabel}</b>` : ""}</i>`).join("");
   const cap = TM.nightPct >= 20 ? `<b>${TM.nightPct}%</b> after dark (10 PM – 5 AM)` : TM.morningPct >= 30 ? `<b>${TM.morningPct}%</b> before 9 AM. You and the birds.` : "Mostly daytime. We love that for you.";
-  const quip = TM.nightPct >= 35 ? `Normal people were asleep. ${AI} wasn't. Neither were you.`
+  const quip = TM.nightPct >= 35 ? `Normal people were asleep. ${AI} ${v("wasn't", "weren't")}. Neither were you.`
     : TM.morningPct >= 30 ? "You and the birds, terrorizing the morning." : "A respectable, daytime relationship. Boring. We love that for you.";
   add({ id: "clock", bg: C.night, fg: C.paper, ac: C.sun, html: `
     <div class="kicker">// the clock</div>
@@ -590,7 +593,7 @@ if (WD.calendar) {
     more: more("Where they went", "Tokens", `
       <ul class="equals">
         <li><span>=</span><span>${AI} wrote you about ${compact(tk.words)} words. That's <b>${tk.warAndPeace}</b> copies of <i>War and Peace</i>, with more semicolons.</span></li>
-        <li><span>=</span><span>${rr}% of it was ${AI} re-reading stuff it had already read.</span></li>
+        <li><span>=</span><span>${rr}% of it was ${AI} re-reading stuff ${v("it", "they")} had already read.</span></li>
         ${tk.thinkingHours ? `<li><span>=</span><span>It spent ${fmt(tk.thinkingHours)} hours just… thinking. Hmm.</span></li>` : ""}
       </ul>
       ${note(`${compact(tk.output)} written · ${compact(tk.input + tk.cacheWrite)} sent in fresh · ${compact(tk.cacheRead)} re-read from cache`)}`) });
@@ -672,7 +675,7 @@ if (W.models.length) {
     <h2 class="display xl fit"><span class="ac">${esc(m[0].name)}</span></h2>
     <p class="post">carried the team: ${m[0].share}% of replies.</p>
     <div class="ribbon" role="img" aria-label="Share of replies by model">${segs.map((x, i) => `<i style="flex:${Math.max(x.share, 1)};background:${col(x, i)}"></i>`).join("")}</div>
-    <p class="key">${m.length} ${m.length === 1 ? AI : esc(pluralWord(TL.ai))} answered you</p>
+    <p class="key">${m.length} ${m.length === 1 ? AI : PL ? "models" : esc(pluralWord(TL.ai))} answered you</p>
     <ul class="mkey">${segs.map((x, i) => `<li><i style="background:${col(x, i)}"></i><span>${esc(x.name)}</span><span>${x.share}%</span></li>`).join("")}</ul>`,
     more: rest.length ? more("All models", "The lineup", `<div class="bars">${m.map((x) => bar(esc(x.name), (100 * x.share) / m[0].share, `${x.share}%`)).join("")}</div>${note(`Share of ${AI}'s replies, by model.`)}`) : null });
 }
@@ -718,7 +721,7 @@ if (WD.danger) {
     more: more("Full incident report", "Incident report", `
       <ul class="ledger">${rows.join("")}</ul>
       ${d.port ? `<p class="lede">Favorite port: <code>localhost:${esc(d.port.port)}</code>, ×${fmt(d.port.count)}. Basically home.</p>` : ""}
-      ${note(`Commands ${AI} ran and code it wrote for you. Nobody got hurt. Probably.`)}`) });
+      ${note(`Commands ${AI} ran and code ${v("it", "they")} wrote for you. Nobody got hurt. Probably.`)}`) });
 }
 
 if (W.code.linesTyped) {
@@ -763,7 +766,7 @@ if (W.files && (W.files.created || W.files.folders)) {
     <p class="post">of project folders. ${fmt(fo.files)} ${plural(fo.files, "file")}.</p>` : `
     <div class="mega">${num(f.created)}</div>
     <p class="post">${plural(f.created, "file")} ${AI} made from scratch.</p>`;
-  const lede = fo && f.created ? `${AI} made <b>${fmt(f.created)}</b> of the files itself, ${sizeLabel(f.bytes)} worth.` : `<b>${sizeLabel(f.bytes)}</b> of brand-new code and text.`;
+  const lede = fo && f.created ? `${AI} made <b>${fmt(f.created)}</b> of the files ${v("itself", "themselves")}, ${sizeLabel(f.bytes)} worth.` : `<b>${sizeLabel(f.bytes)}</b> of brand-new code and text.`;
   add({ id: "files", bg: C.cobalt, fg: C.paper, ac: C.lime, html: `
     <div class="kicker">// the files</div>
     ${hero}
@@ -894,14 +897,14 @@ if (W.projects.count) {
   const it = (n, big, label, quip) => { if (n > 0) items.push(`<div><b>${big}</b><span>${label}</span><small>${quip}</small></div>`); };
   const sp = Y.shortTop[0], manners = Y.please + Y.thanks;
   it(Y.interrupts, fmt(Y.interrupts), `times you cut ${AI} off`, "Rude. Effective.");
-  it(Y.swears, fmt(Y.swears), `swears${Y.swearTop ? ` (fave: ${censor(Y.swearTop)})` : ""}`, `${AI} has heard things.`);
+  it(Y.swears, fmt(Y.swears), `swears${Y.swearTop ? ` (fave: ${censor(Y.swearTop)})` : ""}`, `${AI} ${v("has", "have")} heard things.`);
   it(Y.caps, fmt(Y.caps), "ALL-CAPS PROMPTS", `${AI} heard you the first time.`);
   it(Y.images, fmt(Y.images), "screenshots pasted", "Worth a thousand tokens each.");
   it(Y.frustrated, fmt(Y.frustrated), `"still not working" moments`, "We've all been there.");
   it(Y.bangs, fmt(Y.bangs), "exclamation marks!!!", "So much enthusiasm!!");
   it(Y.questions, fmt(Y.questions), "questions asked", "Curious little guy.");
   it(Y.lol, fmt(Y.lol), "lols and hahas", "At least you had fun.");
-  it(Y.avgLength, fmt(Y.avgLength), "characters per prompt", Y.avgLength < 120 ? "A person of few words." : `You write essays. ${AI} reads them.`);
+  it(Y.avgLength, fmt(Y.avgLength), "characters per prompt", Y.avgLength < 120 ? "A person of few words." : `You write essays. ${AI} ${v("reads", "read")} them.`);
   if (Y.shortTop[1]) it(Y.shortTop[1].count, `"${esc(trunc(Y.shortTop[1].text, 14))}" ×${fmt(Y.shortTop[1].count)}`, "runner-up catchphrase", "So close.");
   const words = Y.topWords.length ? `<h4>Your most-used words</h4><div class="chips2">${Y.topWords.map((w) => `<span>${esc(w.word)} <small>×${fmt(w.count)}</small></span>`).join("")}</div>` : "";
   const duo = manners ? `<div class="duo"><div><b>${fmt(Y.please)}</b><span>${plural(Y.please, "please", "pleases")}</span></div><div><b>${fmt(Y.thanks)}</b><span>${plural(Y.thanks, "thank-you")}</span></div></div>
@@ -917,15 +920,15 @@ if (W.projects.count) {
 if (WD.unfiltered) {
   const u = WD.unfiltered, items = [];
   const it = (cond, big, label, quip) => { if (cond) items.push(`<div><b>${big}</b><span>${label}</span><small>${quip}</small></div>`); };
-  it(u.nickname, u.nickname && `"${esc(u.nickname.word)}" ×${fmt(u.nickname.count)}`, `what you call ${AI}`, `${AI} is honored.`);
-  it(u.why, fmt(u.why), 'prompts starting with "why"', `${AI} also wonders why.`);
+  it(u.nickname, u.nickname && `"${esc(u.nickname.word)}" ×${fmt(u.nickname.count)}`, `what you call ${AI}`, `${AI} ${v("is", "are")} honored.`);
+  it(u.why, fmt(u.why), 'prompts starting with "why"', `${AI} also ${v("wonders", "wonder")} why.`);
   it(u.tired, fmt(u.tired), `${plural(u.tired, "time")} you said you were tired`, "Then kept going.");
   it(u.food, u.food && `${esc(u.food.word)} ×${fmt(u.food.count)}`, "most-mentioned food", u.food && u.food.total > u.food.count ? `${fmt(u.food.total)} food mentions in all. Go eat.` : "Fuel.");
   it(u.love + u.hate, `${fmt(u.love)} / ${fmt(u.hate)}`, '"love it" / "hate it"', u.love >= u.hate ? "Mostly love. Aww." : "Mostly hate. Oof.");
   it(u.stretched, u.stretched && `"${esc(u.stretched.word)}"`, "your most stretched-out word", u.stretched && `×${fmt(u.stretched.count)}. Feelings, extended.`);
   it(u.replyMedian, u.replyMedian, "your usual reply time", `From ${AI} finishing to you answering.`);
   it(u.longestBreak, u.longestBreak && `${u.longestBreak.days} ${plural(u.longestBreak.days, "day")}`, `longest break from ${AI}`, u.longestBreak && `${esc(u.longestBreak.from)} – ${esc(u.longestBreak.to)}. Touched grass.`);
-  it(u.saidClaude, fmt(u.saidClaude), `${plural(u.saidClaude, "time")} you typed "${AI}"`, "It knows its name.");
+  it(u.saidClaude, fmt(u.saidClaude), `${plural(u.saidClaude, "time")} you typed ${(TL.names || [TL.ai]).map((n) => `"${esc(n)}"`).join(" or ")}`, v("It knows its name.", "They know their names."));
   it(u.longestWord, u.longestWord && esc(u.longestWord), "longest word you typed", "Gesundheit.");
   let hero = "";
   if (u.onRead) {
@@ -935,9 +938,9 @@ if (WD.unfiltered) {
         <div class="silence"><b class="fit">${esc(u.onRead.label)}</b><span>${esc(u.onRead.date)} · silence</span></div>
         <div class="bubble me" style="background:var(--paper);color:var(--ink)">You came back.</div>
       </div>
-      <p class="lede">${u.replyMedian ? `You usually reply in <b>${esc(u.replyMedian)}</b>. ` : ""}It waited. It always waits.</p>`;
+      <p class="lede">${u.replyMedian ? `You usually reply in <b>${esc(u.replyMedian)}</b>. ` : ""}${v("It waited. It always waits.", "They waited. They always wait.")}</p>`;
   } else if (u.nickname) {
-    hero = `<p class="pre">What you call ${AI}</p><div class="sticker huge fit">"${esc(u.nickname.word)}"</div><span class="stamp big">×${fmt(u.nickname.count)}</span><p class="lede">${AI} is honored.</p>`;
+    hero = `<p class="pre">What you call ${AI}</p><div class="sticker huge fit">"${esc(u.nickname.word)}"</div><span class="stamp big">×${fmt(u.nickname.count)}</span><p class="lede">${AI} ${v("is", "are")} honored.</p>`;
   }
   if (hero || items.length >= 4) add({ id: "unfiltered", bg: C.pink, fg: C.ink, ac: C.ink, html: `
     <div class="kicker">// unfiltered you</div>
@@ -948,7 +951,7 @@ if (WD.unfiltered) {
 {
   const cl = W.claude;
   const phrase = cl.absRight >= 25 ? ["You're absolutely right", cl.absRight, "It meant it every time.*"]
-    : cl.letMe >= 25 ? ["Let me…", cl.letMe, "It let itself. Every time."]
+    : cl.letMe >= 25 ? ["Let me…", cl.letMe, v("It let itself. Every time.", "They let themselves. Every time.")]
     : cl.youreRight ? ["You're right", cl.youreRight, "It meant it every time.*"] : null;
   const said = phrase ? `“${phrase[0]}${phrase[0].endsWith("…") ? "" : "!"}”` : "";
   const extra = [
@@ -957,7 +960,7 @@ if (WD.unfiltered) {
     cl.perfect ? `<li><span>·</span><span>Opened a reply with "Perfect!" ×${fmt(cl.perfect)}</span></li>` : "",
     cl.apologies ? `<li><span>·</span><span>Apologized ×${fmt(cl.apologies)}</span></li>` : "",
     CW.compactions ? `<li><span>·</span><span>Brain got full and had to summarize itself ×${fmt(CW.compactions)}</span></li>` : "",
-    CW.errorPct ? `<li><span>·</span><span>${CW.errorPct}% of its tool calls failed. It kept going anyway.</span></li>` : "",
+    CW.errorPct ? `<li><span>·</span><span>${CW.errorPct}% of ${v("its", "their")} tool calls failed. ${v("It", "They")} kept going anyway.</span></li>` : "",
     CW.subagents ? `<li><span>·</span><span>Hired ${fmt(CW.subagents)} sub-agents to help</span></li>` : "",
   ].join("");
   add({ id: "tics", bg: C.plum, fg: C.paper, ac: C.pink, html: `
@@ -978,7 +981,7 @@ if (WD.lastWords && (WD.lastWords.shouldWork || WD.lastWords.foundIt)) {
   const extra = [
     sw && l.foundIt ? `<li><span>·</span><span>"Found it!" ×${fmt(l.foundIt)}. Detective mode.</span></li>` : "",
     l.actually ? `<li><span>·</span><span>Started a sentence with "Actually," ×${fmt(l.actually)}. Changed its mind a lot.</span></li>` : "",
-    l.claudeBangs ? `<li><span>·</span><span>Exclamation marks: ${AI} ${fmt(l.claudeBangs)}, you ${fmt(l.yourBangs)}. ${l.claudeBangs > l.yourBangs ? "It's more excited than you!" : "You're more excited than it!"}</span></li>` : "",
+    l.claudeBangs ? `<li><span>·</span><span>Exclamation marks: ${AI} ${fmt(l.claudeBangs)}, you ${fmt(l.yourBangs)}. ${l.claudeBangs > l.yourBangs ? v("It's more excited than you!", "They're more excited than you!") : v("You're more excited than it!", "You're more excited than them!")}</span></li>` : "",
     l.emoji ? `<li><span>·</span><span>Its favorite emoji: ${esc(l.emoji.char)} ×${fmt(l.emoji.count)}</span></li>` : "",
     l.hmm ? `<li><span>·</span><span>"Hmm" ×${fmt(l.hmm)}. Pondering.</span></li>` : "",
   ].join("");
@@ -1000,7 +1003,7 @@ if (WD.records) {
   row(r.longestWrite, "📄", r.longestWrite && `${fmt(r.longestWrite.lines)} lines`, r.longestWrite && (r.longestWrite.file ? `biggest file written in one go: <code>${esc(r.longestWrite.file)}</code>` : "biggest file written in one go"));
   row(r.screenshots, "📸", `${fmt(r.screenshots)} screenshots`, "taken to look at your apps and pages");
   row(r.quizzes, "🙋", `${fmt(r.quizzes)} pop ${plural(r.quizzes, "quiz", "quizzes")}`, "multiple-choice questions it asked you");
-  row(d.domains?.[0], "🌐", d.domains?.[0] && esc(d.domains[0].domain), d.domains?.[0] && `its most-visited website, ×${fmt(d.domains[0].count)}`);
+  row(d.domains?.[0], "🌐", d.domains?.[0] && esc(d.domains[0].domain), d.domains?.[0] && `${v("its", "their")} most-visited website, ×${fmt(d.domains[0].count)}`);
   const q = d.searches?.length ? d.searches[Math.floor(Math.random() * d.searches.length)] : null;
   let hero = "";
   if (r.unsupervised) {
@@ -1036,7 +1039,7 @@ if (WD.records) {
 const opts = { layout: "simple", theme: !!W.projects.theme, words: true, weird: true };
 {
   const m = W.meta;
-  const retention = m.logsTrimmed && TL.id !== "claude" ? ` ${APP} ${esc(TL.retentionTip || "deletes old logs, so the oldest months may be missing.")}`
+  const retention = m.logsTrimmed && !HAS_CLAUDE ? ` ${PL ? esc(TL.retentionNote || "Some of these tools delete old logs, so the oldest months may be missing.") : `${APP} ${esc(TL.retentionTip || "deletes old logs, so the oldest months may be missing.")}`}`
     : m.logsTrimmed
     ? ` Claude Code deletes session logs ${m.cleanupDays} days after a session goes quiet, so older months were rebuilt from git and file traces${m.traceDays ? ` (${m.traceDays} days)` : ""}. Set <code>"cleanupPeriodDays": 99999</code> in your Claude Code settings, or run <code>claude-wrapped --keep-logs</code> to do it for you, so next year's is complete.`
     : "";
@@ -1293,18 +1296,19 @@ function drawBackdrop(ctx, Wd, H, bg, fg, a) {
 }
 function drawHeader(ctx, fg, X) {
   ctx.fillStyle = fg; ctx.textBaseline = "alphabetic";
-  ctx.font = `700 30px ${FONTS.mono}`; ctx.fillText(`${TL.ai.toUpperCase()} WRAPPED ${W.meta.year}`, X, 104);
+  const head = `${TITLE.toUpperCase()} WRAPPED ${W.meta.year}`;
+  fit(ctx, head, 1080 - 2 * X, 30, 700, FONTS.mono); ctx.fillText(head, X, 104);
   if (W.meta.name && !hideName) { ctx.globalAlpha = 0.7; ctx.fillText(W.meta.name, X, 146); ctx.globalAlpha = 1; }
 }
 function drawFooter(ctx, fg, X, H) {
   ctx.fillStyle = fg; ctx.globalAlpha = 0.6; ctx.font = `600 24px ${FONTS.mono}`;
-  ctx.fillText(TL.id === "claude" ? "made with ClaudeWrapped · counted locally, nothing uploaded" : "counted on my computer · nothing uploaded", X, H - 52); ctx.globalAlpha = 1;
+  ctx.fillText(HAS_CLAUDE ? "made with ClaudeWrapped · counted locally, nothing uploaded" : "counted on my computer · nothing uploaded", X, H - 52); ctx.globalAlpha = 1;
 }
 // Simple: who you are, your real hourly skyline, three numbers and a line or two.
 function drawSimple(ctx, Wd, H, X, bg, fg, ac, a) {
   drawBackdrop(ctx, Wd, H, bg, fg, a); drawHeader(ctx, fg, X);
   ctx.font = `150px "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif`; ctx.fillText(a.emoji, X - 6, 330);
-  ctx.globalAlpha = 0.75; ctx.font = `700 28px ${FONTS.mono}`; ctx.fillText(`MY ${TL.ai.toUpperCase()} PERSONALITY`, X, 386); ctx.globalAlpha = 1;
+  ctx.globalAlpha = 0.75; const mine = `MY ${TITLE.toUpperCase()} PERSONALITY`; fit(ctx, mine, Wd - 2 * X, 28, 700, FONTS.mono); ctx.fillText(mine, X, 386); ctx.globalAlpha = 1;
   ctx.fillStyle = ac; fit(ctx, a.name.toUpperCase(), Wd - 2 * X, 136, 900, FONTS.display); ctx.fillText(a.name.toUpperCase(), X - 4, 510);
   // skyline
   const top = 646, ch = 230, bw = (Wd - 2 * X) / 24, max = Math.max(...TM.hour, 1), ph = TM.peakHour;
@@ -1350,7 +1354,7 @@ function drawSimple(ctx, Wd, H, X, bg, fg, ac, a) {
 function drawFull(ctx, Wd, H, X, bg, fg, ac, a) {
   drawBackdrop(ctx, Wd, H, bg, fg, a); drawHeader(ctx, fg, X);
   ctx.font = `120px "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif`; ctx.fillText(a.emoji, X - 6, 300);
-  ctx.font = `800 34px ${FONTS.body}`; ctx.fillText(`My ${TL.ai} personality:`, X, 368);
+  ctx.font = `800 34px ${FONTS.body}`; ctx.fillText(`My ${TITLE} personality:`, X, 368);
   ctx.fillStyle = ac; fit(ctx, a.name.toUpperCase(), Wd - 2 * X, 140, 900, FONTS.display); ctx.fillText(a.name.toUpperCase(), X - 4, 490);
   ctx.fillStyle = fg; ctx.font = `600 32px ${FONTS.body}`;
   let y = wrap(ctx, a.line, X, 548, Wd - 2 * X, 42, 2) + 22;

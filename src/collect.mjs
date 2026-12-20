@@ -5,6 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { newWeird, weirdPrompt, weirdReply, weirdText, weirdTool, commandOnly } from "./weird.mjs";
 import claudeTool from "./tools/claude.mjs";
+import { priceKey } from "./prices.mjs";
 
 export const GAP_MS = 120 * 60 * 1000; // gaps longer than 2h don't count as session time
 
@@ -61,7 +62,7 @@ export function newRaw(year, tool = claudeTool) {
     year, files: { main: 0, side: 0, bytes: 0, oldest: null, mainIds: new Set() }, dupes: 0,
     skipped: { meta: 0, notHuman: 0, automated: 0, interrupt: 0, empty: 0, compact: 0 },
     prompts: 0, promptChars: 0, longestPrompt: 0, shortPrompts: {}, slash: {},
-    hour: Array(24).fill(0), dow: Array(7).fill(0), perDay: {}, activeDays: new Set(), usageDays: new Set(),
+    hour: Array(24).fill(0), dow: Array(7).fill(0), perDay: {}, activeDays: new Set(), usageDays: new Set(), pricedDays: new Set(),
     please: 0, thanks: 0, sorry: 0, lol: 0, swears: 0, swearWords: {}, caps: 0, bangs: 0, questions: 0, emoji: 0,
     images: 0, pastes: 0, interrupts: 0, approvals: 0, frustrated: 0, bugPrompts: 0, words: new Map(),
     latestNight: null, earliestMorning: null,
@@ -134,7 +135,10 @@ function handleAssistant(R, e, seen, cmdById, t, st) {
       const tk = { input: u.input_tokens || 0, output: u.output_tokens || 0, cacheRead: u.cache_read_input_tokens || 0, write1h: w1, write5m: Math.max(0, (u.cache_creation_input_tokens || 0) - w1) };
       for (const k in tk) md[k] += tk[k];
       if (u.speed === "fast") { md.fast ||= { input: 0, output: 0, cacheRead: 0, write5m: 0, write1h: 0 }; for (const k in tk) md.fast[k] += tk[k]; }
-      if (tk.input + tk.output + tk.cacheRead + tk.write1h + tk.write5m > 0) R.usageDays.add(localDay(t));
+      if (tk.input + tk.output + tk.cacheRead + tk.write1h + tk.write5m > 0) {
+        R.usageDays.add(localDay(t));
+        if (priceKey(m.model)) R.pricedDays.add(localDay(t)); // days with Claude models, for the bill's per-day number
+      }
     }
     if (e.thinkingDurationMs > 0) R.thinkingMs += e.thinkingDurationMs;
     weirdReply(R.x, e, u, t, st);
@@ -301,21 +305,27 @@ async function parseEvents(R, events, { id, side, seen }) {
   R.sessions.push({ id, start: ts[0], end: ts.at(-1), minutes, prompts, cwd, ts });
 }
 
-// tool: one of src/tools (Claude Code by default)
+// tool: one of src/tools (Claude Code by default), or several added up (combineTools), each read with its own reader
 export async function collectTranscripts({ year, log = () => {}, tool = claudeTool }) {
   const R = newRaw(year, tool);
-  const { main, side } = tool.find();
-  R.files.main = main.length;
-  R.files.side = side.length;
-  for (const f of [...main, ...side]) { try { R.files.bytes += fs.statSync(f).size; } catch {} }
-  for (const f of main) R.files.mainIds.add(path.basename(f, ".jsonl"));
-  const gb = R.files.bytes / 1e9, size = gb >= 0.1 ? ` (${gb.toFixed(1)} GB)` : R.files.bytes >= 1e6 ? ` (${Math.round(R.files.bytes / 1e6)} MB)` : "";
-  log(`Reading ${main.length.toLocaleString()} ${tool.app} session logs${side.length ? ` and ${side.length.toLocaleString()} ${tool.sideLabel || "sub-agent logs"}` : ""}${size}...`);
+  const all = [];
+  for (const part of tool.parts || [tool]) {
+    const { main, side } = part.find();
+    if (!main.length) { if (tool.parts) log(`No ${part.app} session logs found (looked in ${part.where}).`); continue; }
+    R.files.main += main.length;
+    R.files.side += side.length;
+    let bytes = 0;
+    for (const f of [...main, ...side]) { try { bytes += fs.statSync(f).size; } catch {} }
+    R.files.bytes += bytes;
+    for (const f of main) R.files.mainIds.add(path.basename(f, ".jsonl"));
+    const gb = bytes / 1e9, size = gb >= 0.1 ? ` (${gb.toFixed(1)} GB)` : bytes >= 1e6 ? ` (${Math.round(bytes / 1e6)} MB)` : "";
+    log(`Reading ${main.length.toLocaleString()} ${part.app} session logs${side.length ? ` and ${side.length.toLocaleString()} ${part.sideLabel || "sub-agent logs"}` : ""}${size}...`);
+    all.push(...main.map((f) => [f, false, part]), ...side.map((f) => [f, true, part]));
+  }
   const seen = { uuids: new Set(), msgIds: new Set() };
   let done = 0, lastPct = -1;
-  const all = [...main.map((f) => [f, false]), ...side.map((f) => [f, true])];
-  for (const [f, isSide] of all) {
-    try { await parseEvents(R, tool.events(f), { id: path.basename(f).replace(/\.[a-z]+$/i, ""), side: isSide, seen }); } catch (err) { log(`  skipped ${path.basename(f)}: ${err.message}`); }
+  for (const [f, isSide, part] of all) {
+    try { await parseEvents(R, part.events(f), { id: path.basename(f).replace(/\.[a-z]+$/i, ""), side: isSide, seen }); } catch (err) { log(`  skipped ${path.basename(f)}: ${err.message}`); }
     done++;
     const pct = Math.floor((done / all.length) * 10);
     if (pct !== lastPct) { lastPct = pct; log(`  ${pct * 10}%`); }

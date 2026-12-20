@@ -4,7 +4,7 @@ import { projectBaseName } from "./recover.mjs";
 import { newWeird, weirdStats } from "./weird.mjs";
 import { BENCH, costOf } from "./prices.mjs";
 import claudeTool from "./tools/claude.mjs";
-import { toolMeta } from "./tools/index.mjs";
+import { toolMeta, hasClaude } from "./tools/index.mjs";
 
 const VERB_STOP = new Set(["the", "a", "an", "and", "this", "that", "more", "some", "wip", "all", "new", "initial", "first", "v1", "v2"]);
 const DOW = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
@@ -26,7 +26,9 @@ export function prettyModel(id) {
   return nice.join(" ");
 }
 const aiOf = (s) => s.meta?.tool?.ai || "Claude";
-const aisOf = (s) => { const a = aiOf(s); return /(s|x|z|ch|sh)$/i.test(a) ? a + "es" : a + "s"; };
+const aisOf = (s) => { if (s.meta?.tool?.plural) return "AIs"; const a = aiOf(s); return /(s|x|z|ch|sh)$/i.test(a) ? a + "es" : a + "s"; };
+const v = (s, one, many) => (s.meta?.tool?.plural ? many : one); // one assistant or several added up
+const youAnd = (s) => { const n = s.meta?.tool?.names; return n?.length > 1 ? `You, ${n.slice(0, -1).join(", ")} and ${n.at(-1)}` : `You and ${aiOf(s)}`; };
 
 export const hourLabel = (h) => `${h % 12 || 12} ${h < 12 ? "AM" : "PM"}`;
 const timeLabel = (t) => { const d = new Date(t); const h = d.getHours(); return `${h % 12 || 12}:${String(d.getMinutes()).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; };
@@ -76,9 +78,9 @@ export const ARCHETYPES = [
   { id: "commit_goblin", name: "Commit Goblin", emoji: "👺", test: (s) => s.git.commits >= 8 * Math.max(1, s.totals.activeDays) / 2 && s.git.commits >= 200,
     line: (s) => `${s.git.commits.toLocaleString()} commits. If it compiles, it ships.` },
   { id: "yes_chef", name: "Yes Chef", emoji: "🧑‍🍳", test: (s) => s.you.approvalPct >= 15,
-    line: (s) => `${s.you.approvalPct}% of your prompts were basically "yes". ${aiOf(s)} cooks, you nod.` },
+    line: (s) => `${s.you.approvalPct}% of your prompts were basically "yes". ${aiOf(s)} ${v(s, "cooks", "cook")}, you nod.` },
   { id: "potty_mouth", name: "Potty Mouth", emoji: "🧼", test: (s) => s.you.swearsPer100 >= 2,
-    line: (s) => `${s.you.swears.toLocaleString()} swears. ${aiOf(s)} has heard things.` },
+    line: (s) => `${s.you.swears.toLocaleString()} swears. ${aiOf(s)} ${v(s, "has", "have")} heard things.` },
   { id: "royalty", name: "Polite Royalty", emoji: "👑", test: (s) => s.you.politePer100 >= 10,
     line: (s) => `${(s.you.please + s.you.thanks).toLocaleString()} pleases and thank-yous. When the robots take over, you're safe.` },
   { id: "marathoner", name: "Marathoner", emoji: "🏃", test: (s) => s.sessions.avgMinutes >= 180,
@@ -88,7 +90,7 @@ export const ARCHETYPES = [
   { id: "exterminator", name: "Bug Exterminator", emoji: "🪳", test: (s) => s.you.bugPct >= 30,
     line: (s) => `${s.you.bugPct}% of your prompts were about bugs. They fear you.` },
   { id: "streak_freak", name: "Streak Freak", emoji: "🔥", test: (s) => s.time.streak.longest >= 21,
-    line: (s) => `${s.time.streak.longest} days in a row. ${aiOf(s)} is basically your roommate.` },
+    line: (s) => `${s.time.streak.longest} days in a row. ${aiOf(s)} ${v(s, "is basically your roommate", "are basically your roommates")}.` },
   { id: "weekend_warrior", name: "Weekend Warrior", emoji: "🛡️", test: (s) => s.time.weekendPct >= 40,
     line: (s) => `${s.time.weekendPct}% of your prompts happened on weekends. Rest is for the weak.` },
   { id: "chaos_gremlin", name: "Chaos Gremlin", emoji: "🧨", test: (s) => s.weird.danger.rmrf + s.weird.danger.forcePush + s.weird.danger.resetHard >= 100,
@@ -96,7 +98,7 @@ export const ARCHETYPES = [
   { id: "token_furnace", name: "Token Furnace", emoji: "🚂", test: (s) => s.tokens.total >= 1e9,
     line: (s) => `You burned through ${round(s.tokens.total / 1e9, 1)} billion tokens. Choo choo.` },
 ];
-const FALLBACK = { id: "vibe_coder", name: "Vibe Coder", emoji: "🎧", line: (s) => `You and ${aiOf(s)} just vibe. No notes.` };
+const FALLBACK = { id: "vibe_coder", name: "Vibe Coder", emoji: "🎧", line: (s) => `${youAnd(s)} just vibe. No notes.` };
 
 function pickArchetype(s) {
   const hits = ARCHETYPES.filter((a) => { try { return a.test(s); } catch { return false; } });
@@ -154,10 +156,10 @@ export function buildStats(R, X, { year, name, tool = claudeTool }) {
     const n = prettyModel(id);
     usdByName[n] = (usdByName[n] || 0) + c;
   }
-  const costDays = R.usageDays?.size || activeDays.size;
+  const costDays = R.pricedDays?.size || R.usageDays?.size || activeDays.size;
   const usdPerDay = usd / Math.max(1, costDays);
-  // only for Claude Code: the comparison is Anthropic's published Claude Code spend
-  const cost = tool.id === "claude" && usd >= 1 ? {
+  // only for Claude Code (or a wrapped that adds it up with others): the comparison is Anthropic's published Claude Code spend
+  const cost = hasClaude(tool) && usd >= 1 ? {
     total: Math.round(usd), perDay: round(usdPerDay, 2), days: costDays,
     byModel: sortDesc(usdByName).filter(([, v]) => v >= 0.5).map(([name, v]) => ({ name, usd: Math.round(v) })), unpricedTokens: unpriced,
     avgPerDay: BENCH.avgPerDay, p90PerDay: BENCH.p90PerDay, source: BENCH.source,

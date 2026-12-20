@@ -10,7 +10,8 @@ import { buildStats, demoStats } from "../src/stats.mjs";
 import { writeHtml } from "../src/render.mjs";
 import { redact, SHARE_CARDS, PERSONAL_CARDS } from "../src/privacy.mjs";
 import { measureFolders } from "../src/folders.mjs";
-import { TOOLS, toolById, detectTools } from "../src/tools/index.mjs";
+import { TOOLS, toolById, detectTools, combineTools, hasClaude } from "../src/tools/index.mjs";
+import { claudeDirs, addClaudeDir } from "../src/paths.mjs";
 import { keepLogs } from "../src/keeplogs.mjs";
 
 const TOOL_LIST = TOOLS.map((t) => `                    ${t.id.padEnd(9)} ${t.label || t.app}${t.experimental ? " (experimental)" : ""}`).join("\n");
@@ -27,8 +28,14 @@ Usage: claude-wrapped [options]
 ${TOOL_LIST}
                     all       A separate wrapped for every assistant with logs here,
                               each named after its assistant
+                  Name several, comma-separated (--tool claude,codex), to add them up into
+                  one wrapped named after all of them.
+  --combine       Add up every assistant with logs here into one wrapped.
                   Experimental ones have been tried on few or no real logs, so some
                   numbers may be off or missing.
+  --claude-dir <folder>  Also read Claude Code logs from this config folder, for a second
+                  account kept apart with CLAUDE_CONFIG_DIR. Folders in your home folder named
+                  like .claude-work are read anyway. Use it more than once for more folders.
   --keep-logs     Also set Claude Code to stop deleting old session logs, so next year's
                   wrapped covers the whole year. It adds "cleanupPeriodDays": 99999 to
                   ~/.claude/settings.json and keeps a copy of the old file.
@@ -67,7 +74,9 @@ function parseArgs(argv) {
     else if (a === "--name") o.name = next();
     else if (a === "--out") o.out = home(next());
     else if (a === "--json") o.json = home(next());
-    else if (a === "--tool") o.tool = String(next() || "");
+    else if (a === "--tool") o.tool = String(next() || "").toLowerCase();
+    else if (a === "--combine") o.combine = true;
+    else if (a === "--claude-dir") { const d = home(next()); if (!d || !fs.existsSync(d)) { console.error(`--claude-dir: no folder at ${d || "(missing)"}`); process.exit(1); } addClaudeDir(d); }
     else if (a === "--keep-logs") o.keepLogs = true;
     else if (a === "--deep") o.deep = true;
     else if (a === "--no-git") o.git = false;
@@ -83,7 +92,8 @@ function parseArgs(argv) {
   const ids = new Set(SHARE_CARDS.map((c) => c.id).concat("name"));
   const bad = [...(o.hide || []), ...(o.show || [])].filter((x) => !ids.has(x));
   if (bad.length) { console.error(`Unknown card: ${bad.join(", ")}. Cards: ${[...ids].join(", ")}`); process.exit(1); }
-  if (o.tool && o.tool !== "all" && !toolById(o.tool)) { console.error(`Unknown tool: ${o.tool}. Tools: ${TOOLS.map((t) => t.id).join(", ")}, or all`); process.exit(1); }
+  const unknown = o.tool && o.tool !== "all" ? o.tool.split(",").map((x) => x.trim()).filter((x) => !toolById(x)) : [];
+  if (unknown.length) { console.error(`Unknown tool: ${unknown.join(", ")}. Tools: ${TOOLS.map((t) => t.id).join(", ")}, or all`); process.exit(1); }
   return o;
 }
 
@@ -103,13 +113,24 @@ const t0 = Date.now();
 
 // Which assistant: the one asked for, else Claude Code, else whichever tool has the most logs here.
 // --tool all makes a separate page for every assistant with logs, each named after its own assistant.
+// --tool claude,codex adds those up into one page; --combine adds up every assistant with logs.
 let tools;
-if (o.tool === "all" && !o.demo) {
+const listed = o.tool && o.tool !== "all" ? [...new Set(o.tool.split(",").map((x) => toolById(x.trim())))] : [];
+if (listed.length > 1) {
+  const kept = withLogs(listed);
+  if (!kept.length) noLogs();
+  tools = [kept.length > 1 ? combineTools(kept) : kept[0]];
+} else if (o.combine && !listed.length) {
+  const found = o.demo ? [toolById("claude"), toolById("codex")] : detectTools().map((f) => f.tool);
+  if (!found.length) noLogs();
+  if (found.length === 1) log(`Only ${found[0].app} has logs here, so there's nothing to add up.`);
+  tools = [combineTools(found)];
+} else if (o.tool === "all" && !o.demo) {
   tools = detectTools().map((f) => f.tool);
   if (!tools.length) noLogs();
   log(`Found logs from ${tools.map((t) => t.app).join(", ")}. Making a separate wrapped for each.`);
-} else if (o.tool && o.tool !== "all") {
-  tools = [toolById(o.tool)];
+} else if (listed.length) {
+  tools = [listed[0]];
 } else if (o.demo) {
   tools = [toolById(o.tool) || toolById("claude")]; // --demo --tool codex: the invented demo, as a Codex Wrapped
 } else {
@@ -118,8 +139,16 @@ if (o.tool === "all" && !o.demo) {
   if (!tool) noLogs();
   if (tool.id !== "claude") log(`No Claude Code logs here, so this is your ${tool.ai} Wrapped.`);
   const others = found.filter((f) => f.tool !== tool);
-  if (others.length) log(`Also found logs from ${others.map((f) => f.tool.app).join(", ")}. Run with --tool ${others[0].tool.id} to wrap ${others.length > 1 ? "one of those" : "that"} instead, or --tool all for a separate wrapped for each.`);
+  if (others.length) log(`Also found logs from ${others.map((f) => f.tool.app).join(", ")}. Run with --tool ${others[0].tool.id} to wrap ${others.length > 1 ? "one of those" : "that"} instead, --tool all for a separate wrapped for each, or --combine to add them all up in one.`);
   tools = [tool];
+}
+
+// Leave out the assistants named in --tool that have no logs here, so the page isn't named after one that added nothing
+function withLogs(list) {
+  if (o.demo) return list;
+  const have = new Set(detectTools().map((f) => f.tool));
+  for (const t of list) if (!have.has(t)) log(`No ${t.app} logs here (looked in ${t.where}), so ${t.ai} is left out.`);
+  return list.filter((t) => have.has(t));
 }
 
 function noLogs() {
@@ -140,8 +169,11 @@ for (const tool of tools) {
   if (o.demo) {
     stats = demoStats(o.year, tool);
   } else {
-    log(`${tool.ai} Wrapped ${o.year}: counting things. Nothing leaves your computer.`);
+    log(`${tool.name || tool.ai} Wrapped ${o.year}: counting things. Nothing leaves your computer.`);
     if (tool.experimental) log(`Heads up: ${tool.experimental}`);
+    const dirs = hasClaude(tool) ? claudeDirs() : [];
+    const short = (d) => d.replace(os.homedir(), "~");
+    if (dirs.length) log(`Reading Claude Code logs from ${dirs.length > 1 ? `${dirs.length} folders: ${dirs.map(short).join(", ")}` : short(dirs[0])}`);
     const R = await collectTranscripts({ year: o.year, log, tool });
     if (!R.files.main) {
       console.error(`No ${tool.app} session logs found for ${o.year} (looked in ${tool.where}).`);
@@ -175,10 +207,10 @@ for (const tool of tools) {
   ${stats.archetype.emoji}  You're a${/^[AEIOU]/.test(stats.archetype.name) ? "n" : ""} ${stats.archetype.name}!
   ${T.prompts.toLocaleString()} prompts · ${T.hours.toLocaleString()} hours · ${T.activeDays} active days · ${T.projects} projects · ${T.commits.toLocaleString()} commits
 
-  Your ${tool.ai} Wrapped${o.share ? " (share copy)" : ""}: ${out}
+  Your ${tool.name || tool.ai} Wrapped${o.share ? " (share copy)" : ""}: ${out}
   (done in ${((Date.now() - t0) / 1000).toFixed(0)}s)`);
-  if (stats.meta.logsTrimmed && !o.demo && tool.id !== "claude") log(`
-  Heads up: ${tool.app} ${tool.retentionTip || "deletes old logs, so the oldest months may be missing."}`);
+  if (stats.meta.logsTrimmed && !o.demo && !hasClaude(tool)) log(`
+  Heads up: ${tool.retentionNote || `${tool.app} ${tool.retentionTip || "deletes old logs, so the oldest months may be missing."}`}`);
   else if (stats.meta.logsTrimmed && !o.demo) log(`
   Heads up: Claude Code deletes session logs ${stats.meta.cleanupDays} days after a session goes quiet, so older sessions
   were rebuilt from git and other traces.${o.keepLogs ? "" : ` Run again with --keep-logs (or add "cleanupPeriodDays": 99999 to
@@ -186,8 +218,8 @@ for (const tool of tools) {
 }
 
 if (o.keepLogs && !o.demo) {
-  if (tools.some((t) => t.id === "claude")) { log(""); keepLogs({ log }); }
-  else log(`\n  --keep-logs is for Claude Code, which deletes old logs. ${tools.map((t) => `${t.app} ${t.retentionTip || "keeps its logs, so there's nothing to change."}`).join("\n  ")}`);
+  if (tools.some(hasClaude)) { log(""); keepLogs({ log }); }
+  else log(`\n  --keep-logs is for Claude Code, which deletes old logs. ${tools.flatMap((t) => t.parts || [t]).map((t) => `${t.app} ${t.retentionTip || "keeps its logs, so there's nothing to change."}`).join("\n  ")}`);
 }
 if (o.open) for (const f of made) openFile(f);
 

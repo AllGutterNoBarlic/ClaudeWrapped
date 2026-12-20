@@ -7,7 +7,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
-import { HOME, claudeDir, claudeJsonPath, desktopAppDir, walkFiles, readJson, normPath, normKey } from "./paths.mjs";
+import { HOME, claudeDirs, claudeJsonPaths, desktopAppDir, walkFiles, readJson, normPath, normKey } from "./paths.mjs";
 import { GAP_MS, cappedMinutes, localDay } from "./collect.mjs";
 import claudeTool from "./tools/claude.mjs";
 
@@ -99,10 +99,11 @@ function intervals(ts) {
   return out;
 }
 
-// tool: which assistant's logs R came from. Claude Code leaves more traces than the others (its settings,
+// tool: which assistant's logs R came from (or several, added up). Claude Code leaves more traces than the others (its settings,
 // desktop app records, file backups, .claude folders), so steps 2-4 only run for it.
 export async function recover(R, { year, git = true, deep = false, log = () => {}, tool = claudeTool }) {
-  const isClaude = tool.id === "claude";
+  const parts = tool.parts || [tool];
+  const isClaude = parts.some((t) => t.id === "claude");
   const projectPaths = new Map(); // key -> { path, sessions, prompts, minutes, first, last, evidence:[] }
   const addProject = (p) => {
     const c = canonProject(p);
@@ -121,13 +122,17 @@ export async function recover(R, { year, git = true, deep = false, log = () => {
   }
 
   // 2. Every folder Claude Code was ever trusted in
-  const cj = isClaude ? readJson(claudeJsonPath()) : null;
-  const firstStart = cj?.firstStartTime ? Date.parse(cj.firstStartTime) : null;
-  const settings = isClaude ? readJson(path.join(claudeDir(), "settings.json")) : null;
-  const cleanupDays = !isClaude ? (tool.retentionDays ? tool.retentionDays() : null) // null: this tool keeps its logs
-    : Number.isFinite(+settings?.cleanupPeriodDays) && +settings.cleanupPeriodDays > 0 ? +settings.cleanupPeriodDays : 30;
+  // (every Claude Code folder: a second account may keep its own)
+  const cdirs = isClaude ? claudeDirs() : [];
+  const cjs = isClaude ? claudeJsonPaths().map(readJson).filter(Boolean) : [];
+  const starts = cjs.map((j) => Date.parse(j.firstStartTime)).filter(Number.isFinite);
+  const firstStart = starts.length ? Math.min(...starts) : null;
+  const keepDays = (dir) => { const s = readJson(path.join(dir, "settings.json")); return Number.isFinite(+s?.cleanupPeriodDays) && +s.cleanupPeriodDays > 0 ? +s.cleanupPeriodDays : 30; };
+  const otherDays = parts.filter((t) => t.retentionDays).map((t) => t.retentionDays()).filter((d) => d != null);
+  // the shortest wins: those logs are the ones that go first. null: these tools keep their logs
+  const cleanupDays = isClaude ? Math.min(...cdirs.map(keepDays)) : otherDays.length ? Math.min(...otherDays) : null;
   const allKnown = new Set();
-  for (const p of Object.keys(cj?.projects || {})) { const c = canonProject(p); if (c) allKnown.add(c); }
+  for (const cj of cjs) for (const p of Object.keys(cj.projects || {})) { const c = canonProject(p); if (c) allKnown.add(c); }
 
   // 3. Desktop app session records + file-edit backups -> sessions whose logs were deleted
   const recovered = new Map();
@@ -146,10 +151,12 @@ export async function recover(R, { year, git = true, deep = false, log = () => {
     if (!j.latestUserFrameAt) continue;
     for (const k of ["createdAt", "latestUserFrameAt", "lastTurnEdgeAt", "lastActivityAt"]) if (j[k]) addRec(j.cliSessionId || j.sessionId, +j[k], j.cwd);
   }
-  const fhRoot = path.join(claudeDir(), "file-history");
-  let fhDirs = [];
-  try { if (isClaude) fhDirs = fs.readdirSync(fhRoot); } catch {}
-  for (const sid of fhDirs) for (const f of walkFiles(path.join(fhRoot, sid), 3, () => true)) addRec(sid, mtime(f));
+  for (const dir of cdirs) {
+    const fhRoot = path.join(dir, "file-history");
+    let fhDirs = [];
+    try { fhDirs = fs.readdirSync(fhRoot); } catch {}
+    for (const sid of fhDirs) for (const f of walkFiles(path.join(fhRoot, sid), 3, () => true)) addRec(sid, mtime(f));
+  }
   for (const [, r] of recovered) { const pr = addProject(r.cwd); if (pr) { pr.sessions++; pr.minutes += cappedMinutes(r.ts); for (const t of r.ts) touch(pr, t); } }
 
   // 4. Look next to known projects for other folders Claude set up (.claude/ or CLAUDE.md)
@@ -186,7 +193,8 @@ export async function recover(R, { year, git = true, deep = false, log = () => {
   if (git) {
     const repos = new Set();
     for (const p of [...[...projectPaths.values()].map((x) => x.path), ...candidates]) if (fs.existsSync(p)) findRepos(p, 3, repos);
-    log(`Checking ${repos.size} git repos for commits${tool.credit ? ` credited to ${tool.ai}` : ""}...`);
+    const credited = parts.filter((t) => t.credit).map((t) => t.ai).join(" or ");
+    log(`Checking ${repos.size} git repos for commits${credited ? ` credited to ${credited}` : ""}...`);
     reposScanned = repos.size;
     for (const repo of repos) for (const c of gitCommits(repo, tool.credit)) if (!repoCommits.has(c.hash)) repoCommits.set(c.hash, c);
   }

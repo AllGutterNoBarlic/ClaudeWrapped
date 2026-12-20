@@ -27,7 +27,7 @@ export function renderHtml(stats) {
 function named(html, tool) {
   if (!tool || !tool.id || tool.id === "claude") return html;
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-  const ai = esc(tool.ai || tool.id), app = esc(tool.app || tool.ai || tool.id);
+  const ai = esc(tool.name || tool.ai || tool.id), app = esc(tool.app || tool.ai || tool.id); // name: "Claude + Codex" when added up
   const head = html.indexOf("<script");
   let css = html.slice(0, head);
   for (const [k, v] of Object.entries(tool.looks?.colors || {})) {
